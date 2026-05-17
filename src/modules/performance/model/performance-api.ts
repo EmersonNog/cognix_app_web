@@ -1,6 +1,10 @@
 import { api } from "@/src/lib/api-client";
-import type { ProfileScoreData } from "@/src/types/api";
+import { normalizeProfile } from "@/src/modules/profile/model/profile-normalizers";
+import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 
-export function fetchPerformanceData() {
-  return api.get<ProfileScoreData>("/users/profile");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ApiRecord = Record<string, any>;
+
+export function fetchPerformanceData(): Promise<ProfileScoreData> {
+  return api.get<ApiRecord>("/users/profile").then(normalizeProfile);
 }

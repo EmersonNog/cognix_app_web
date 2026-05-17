@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { HomeRecommendationsData, ProfileScoreData } from "@/src/types/api";
+import type { HomeRecommendationsData } from "@/src/modules/dashboard/model/dashboard-types";
+import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 import { fetchProfile, fetchRecommendations } from "@/src/modules/dashboard/model/dashboard-api";
 import { ApiError } from "@/src/lib/api-client";
 
@@ -14,7 +15,6 @@ export function useDashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
 
     Promise.all([fetchProfile(), fetchRecommendations()])
       .then(([p, r]) => {

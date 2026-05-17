@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTrainingSession } from "@/src/modules/training/controller/use-training-session";
 import { Spinner } from "@/src/shared/view/components/spinner";
-import type { AttemptResult, QuestionItem } from "@/src/types/api";
+import type { AttemptResult, QuestionItem } from "@/src/modules/training/model/training-types";
 
 /* ─── Image URL detection (same logic as Flutter app) ─── */
 

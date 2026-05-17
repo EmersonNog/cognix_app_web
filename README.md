@@ -20,21 +20,21 @@ Camada de roteamento do Next.js. Os arquivos `page.tsx` e `layout.tsx` devem ser
 
 ### `src/modules/<module>/model`
 
-Dados, tipos, constantes e contratos do modulo.
+Dados, tipos, parsers, normalizadores, acesso a API, constantes e contratos do modulo.
 
-Exemplos no modulo `auth`:
+Exemplos:
 
-- Conteudo das telas
-- Rotas da autenticacao
-- Provedores sociais
+- `training-types.ts`: contratos do modulo de treino
+- `training-parsers.ts`: conversao da resposta da API para o formato usado pela tela
+- `training-session-state.ts`: estado e reducer da sessao de treino
+- `profile-normalizers.ts`: normalizacao do payload de perfil compartilhada entre dashboard, perfil e desempenho
 
 ### `src/modules/<module>/controller`
 
 Orquestracao da tela e regras de interacao.
 
-Exemplos no modulo `auth`:
+Exemplos:
 
-- Controllers de pagina
 - Hooks de formulario
 - Handlers de submit
 - Estado de UI ligado a comportamento
@@ -55,6 +55,15 @@ Codigo compartilhado entre modulos. Tambem segue a mesma ideia:
 
 - `shared/model`
 - `shared/view`
+
+### `src/types/api.ts`
+
+Arquivo legado de compatibilidade. Novos imports devem vir do `model` do modulo responsavel, por exemplo:
+
+```ts
+import type { QuestionItem } from "@/src/modules/training/model/training-types";
+import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
+```
 
 ## Estilos
 

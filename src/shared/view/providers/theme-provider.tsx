@@ -13,6 +13,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
+    let cancelled = false;
     const stored = localStorage.getItem("cognix_theme") as Theme | null;
     const resolved: Theme =
       stored === "dark" || stored === "light"
@@ -20,8 +21,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         : window.matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
         : "light";
-    setTheme(resolved);
     document.documentElement.classList.toggle("dark", resolved === "dark");
+
+    window.requestAnimationFrame(() => {
+      if (!cancelled) setTheme(resolved);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function toggle() {

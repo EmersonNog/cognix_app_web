@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ProfileScoreData } from "@/src/types/api";
+import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 import { fetchPerformanceData } from "@/src/modules/performance/model/performance-api";
 import { ApiError } from "@/src/lib/api-client";
 

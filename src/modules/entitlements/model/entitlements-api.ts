@@ -1,5 +1,5 @@
 import { api } from "@/src/lib/api-client";
-import type { EntitlementStatus } from "@/src/types/api";
+import type { EntitlementStatus } from "@/src/modules/entitlements/model/entitlements-types";
 
 export function fetchEntitlements() {
   return api.get<EntitlementStatus>("/entitlements/current");

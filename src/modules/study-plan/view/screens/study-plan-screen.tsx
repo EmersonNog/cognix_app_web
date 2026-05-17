@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useStudyPlan } from "@/src/modules/study-plan/controller/use-study-plan";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
-import type { StudyPlanData } from "@/src/types/api";
+import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
 
 const FOCUS_MODES = [
   { value: "constancia", label: "Constância", desc: "Estudo regular e consistente" },

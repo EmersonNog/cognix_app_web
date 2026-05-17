@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { SubcategoryItem } from "@/src/types/api";
+import type { SubcategoryItem } from "@/src/modules/training/model/training-types";
 import { fetchSubcategories, fetchDisciplines } from "@/src/modules/training/model/training-api";
 import { ApiError } from "@/src/lib/api-client";
 

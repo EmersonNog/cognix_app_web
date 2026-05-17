@@ -3,7 +3,7 @@
 import { usePerformance } from "@/src/modules/performance/controller/use-performance";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
-import type { ProfileScoreData } from "@/src/types/api";
+import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 
 export function PerformanceScreen() {
   const { data, loading, locked, error } = usePerformance();

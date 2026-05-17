@@ -1,5 +1,5 @@
 import { api } from "@/src/lib/api-client";
-import type { StudyPlanData } from "@/src/types/api";
+import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalize(raw: Record<string, any>): StudyPlanData {
