@@ -5,7 +5,7 @@ import { useRef, useState, useCallback } from "react";
 import { useTrainingAreas } from "@/src/modules/training/controller/use-training-areas";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
-import type { SubcategoryItem } from "@/src/types/api";
+import type { SubcategoryItem } from "@/src/modules/training/model/training-types";
 
 const DISCIPLINE_META: Record<string, { gradient: string; glow: string; accent: string; text: string; icon: string }> = {
   "Ciências Humanas e suas tecnologias":     { gradient: "from-[#5c63e6] to-[#7c3aed]", glow: "rgba(92,99,230,0.55)",   accent: "bg-primary/10 text-primary",       text: "text-primary",       icon: "🌍" },

@@ -1,5 +1,5 @@
 import { api } from "@/src/lib/api-client";
-import type { QuestionItem } from "@/src/types/api";
+import type { QuestionItem } from "@/src/modules/training/model/training-types";
 
 export const STATE_VERSION = 2;
 

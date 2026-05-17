@@ -7,7 +7,7 @@ import { auth } from "@/src/lib/firebase";
 import { useProfile } from "@/src/modules/profile/controller/use-profile";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
-import type { ProfileAvatarStoreItem, ProfileScoreData } from "@/src/types/api";
+import type { ProfileAvatarStoreItem, ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 
 const RARITY_COLORS: Record<string, string> = {
   common: "border-border text-muted",

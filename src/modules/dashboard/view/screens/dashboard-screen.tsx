@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useDashboard } from "@/src/modules/dashboard/controller/use-dashboard";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
-import type { HomeRecommendationItem, ProfileScoreData } from "@/src/types/api";
+import type { HomeRecommendationItem } from "@/src/modules/dashboard/model/dashboard-types";
+import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 
 export function DashboardScreen() {
   const { profile, recommendations, loading, locked, error } = useDashboard();

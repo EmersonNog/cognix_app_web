@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import type { ProfileScoreData } from "@/src/types/api";
+import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 import { fetchProfileData, selectAvatar } from "@/src/modules/profile/model/profile-api";
 import { ApiError } from "@/src/lib/api-client";
 

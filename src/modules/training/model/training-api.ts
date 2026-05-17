@@ -1,72 +1,56 @@
 import { api } from "@/src/lib/api-client";
+import { normalizeQuestion, normalizeSubcategoryItem } from "@/src/modules/training/model/training-parsers";
 import type {
   AttemptPayload,
   AttemptResult,
-  QuestionItem,
   QuestionsPage,
   SubcategoryItem,
-} from "@/src/types/api";
+} from "@/src/modules/training/model/training-types";
 
-export function fetchSubcategories(discipline: string) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ApiRecord = Record<string, any>;
+
+export function fetchSubcategories(discipline: string): Promise<SubcategoryItem[]> {
   const params = new URLSearchParams({ discipline });
   return api
-    .get<{ items: SubcategoryItem[] }>(`/questions/subcategories?${params}`)
-    .then((res) => res.items ?? []);
+    .get<{ items: ApiRecord[] }>(`/questions/subcategories?${params}`)
+    .then((res) => (res.items ?? [])
+      .map((item) => normalizeSubcategoryItem(item, discipline))
+      .filter((item) => item.name.length > 0));
 }
 
-export function fetchDisciplines() {
+export function fetchDisciplines(): Promise<string[]> {
   return api
     .get<{ items: string[] }>("/questions/disciplines")
-    .then((res) => res.items ?? []);
-}
-
-// Transforms raw DB columns into the QuestionItem shape the app expects.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function normalizeQuestion(row: Record<string, any>, fallbackDiscipline = "", fallbackSubcategory = ""): QuestionItem {
-  const alternatives = (["a", "b", "c", "d", "e"] as const)
-    .map((key) => ({
-      letter: key.toUpperCase(),
-      text:    String(row[`alternativa_${key}`] ?? "").trim(),
-      fileUrl: row[`alternativa_${key}_arquivo`] ?? undefined,
-    }))
-    .filter((alt) => alt.text.length > 0 || alt.fileUrl);
-
-  return {
-    id:                       Number(row.id ?? 0),
-    statement:                String(row.enunciado ?? ""),
-    alternatives,
-    subcategory:              String(row.subcategoria ?? fallbackSubcategory),
-    discipline:               String(row.disciplina  ?? fallbackDiscipline),
-    year:                     row.ano ? Number(row.ano) : undefined,
-    alternativesIntroduction: row.introducao_alternativas ? String(row.introducao_alternativas) : undefined,
-    answerKey:                row.gabarito ? String(row.gabarito) : undefined,
-    tip:                      row.dica     ? String(row.dica)     : undefined,
-  };
+    .then((res) => (res.items ?? [])
+      .map((item) => String(item).trim())
+      .filter(Boolean));
 }
 
 export function fetchQuestions(
   disciplina: string,
   subcategoria: string,
   limit = 10,
-  offset = 0
+  offset = 0,
 ): Promise<QuestionsPage> {
   const params = new URLSearchParams({
-    subject:     disciplina,
+    subject: disciplina,
     subcategory: subcategoria,
-    limit:  String(limit),
+    limit: String(limit),
     offset: String(offset),
+    include_total: "true",
   });
+
   return api
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    .get<{ items: Record<string, any>[]; limit: number; offset: number; total?: number }>(`/questions?${params}`)
+    .get<{ items: ApiRecord[]; limit: number; offset: number; total?: number }>(`/questions?${params}`)
     .then((res) => ({
-      items:  (res.items ?? []).map((row) => normalizeQuestion(row, disciplina, subcategoria)),
-      limit:  res.limit,
+      items: (res.items ?? []).map((row) => normalizeQuestion(row, disciplina, subcategoria)),
+      limit: res.limit,
       offset: res.offset,
-      total:  res.total,
+      total: res.total,
     }));
 }
 
-export function submitAttempt(payload: AttemptPayload) {
+export function submitAttempt(payload: AttemptPayload): Promise<AttemptResult> {
   return api.post<AttemptResult>("/attempts", payload);
 }

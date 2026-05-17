@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import type { StudyPlanData } from "@/src/types/api";
+import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
 import { fetchStudyPlan, saveStudyPlan } from "@/src/modules/study-plan/model/study-plan-api";
 import { ApiError } from "@/src/lib/api-client";
 

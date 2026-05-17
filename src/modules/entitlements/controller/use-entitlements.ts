@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import type { EntitlementStatus } from "@/src/types/api";
+import type { EntitlementStatus } from "@/src/modules/entitlements/model/entitlements-types";
 import { fetchEntitlements, startTrial } from "@/src/modules/entitlements/model/entitlements-api";
 
 export function useEntitlements() {
