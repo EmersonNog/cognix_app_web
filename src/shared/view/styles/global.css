@@ -11,6 +11,12 @@
   --secondary: #2ea98f;
   --secondary-dim: #b49af5;
   --accent: #e29a28;
+  --success: #23966d;
+  --danger: #d65454;
+  --warning: #e29a28;
+  --shadow-soft: 0 10px 30px rgba(21, 33, 61, 0.08);
+  --shadow-lifted: 0 18px 46px rgba(21, 33, 61, 0.12);
+  --focus-ring: 0 0 0 3px rgba(92, 99, 230, 0.22);
 }
 
 .dark {
@@ -26,6 +32,12 @@
   --secondary: #7ed6c5;
   --secondary-dim: #8455ef;
   --accent: #ffc56e;
+  --success: #7ed6c5;
+  --danger: #ef6a6a;
+  --warning: #ffc56e;
+  --shadow-soft: 0 14px 40px rgba(0, 0, 0, 0.22);
+  --shadow-lifted: 0 22px 60px rgba(0, 0, 0, 0.32);
+  --focus-ring: 0 0 0 3px rgba(163, 166, 255, 0.22);
 }
 
 @variant dark (&:where(.dark, .dark *));
@@ -43,6 +55,9 @@
   --color-secondary: var(--secondary);
   --color-secondary-dim: var(--secondary-dim);
   --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
   --font-sans: "Manrope", "Segoe UI", sans-serif;
   --font-display: "Plus Jakarta Sans", "Manrope", "Segoe UI", sans-serif;
 }
@@ -59,12 +74,16 @@ html {
 body {
   min-height: 100svh;
   color: var(--foreground);
-  background: linear-gradient(180deg, #f7f9ff 0%, #f3f6ff 100%);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.74) 0%, rgba(245,247,255,0) 38%),
+    linear-gradient(145deg, #f5f7ff 0%, #eff3ff 48%, #f8fbff 100%);
   background-attachment: fixed;
 }
 
 .dark body {
-  background: linear-gradient(180deg, #060e20 0%, #091328 100%);
+  background:
+    linear-gradient(180deg, rgba(20,31,56,0.58) 0%, rgba(6,14,32,0) 42%),
+    linear-gradient(145deg, #060e20 0%, #091328 54%, #0f1930 100%);
 }
 
 a {
@@ -75,6 +94,31 @@ a {
 ::selection {
   background: rgba(92, 99, 230, 0.18);
   color: #15213d;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cognix-surface {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.74), rgba(255,255,255,0)),
+    var(--surface);
+}
+
+.dark .cognix-surface {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0)),
+    var(--surface);
+}
+
+.cognix-card-shadow {
+  box-shadow: var(--shadow-soft);
+}
+
+.cognix-card-shadow:hover {
+  box-shadow: var(--shadow-lifted);
 }
 
 @keyframes fadeSlideUp {
