@@ -2,6 +2,15 @@
 
 import { useState } from "react";
 import { useStudyPlan } from "@/src/modules/study-plan/controller/use-study-plan";
+import {
+  CognixBadge,
+  CognixButton,
+  CognixCard,
+  CognixMetricCard,
+  CognixPage,
+  CognixProgress,
+  CognixStateCard,
+} from "@/src/shared/view/components/cognix-ui";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
@@ -35,42 +44,42 @@ export function StudyPlanScreen() {
 
   if (error && !data) {
     return (
-      <div className="rounded-[16px] bg-red-50 px-6 py-4 text-sm text-red-600">
-        {error}
-      </div>
+      <CognixStateCard
+        tone="danger"
+        title="Não foi possível carregar seu plano"
+        description={error}
+      />
     );
   }
 
   return (
-    <div className="grid gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-foreground">Plano de Estudos</h1>
-          <p className="mt-1 text-sm text-muted">Acompanhe e configure sua rotina semanal.</p>
-        </div>
-        {data && (
-          <button
-            onClick={() => setEditing((v) => !v)}
-            className="shrink-0 rounded-[12px] border border-border px-4 py-2 text-sm font-bold text-muted transition hover:bg-surface-low hover:text-foreground"
-          >
-            {editing ? "Cancelar" : "Editar"}
-          </button>
-        )}
-      </div>
-
+    <CognixPage
+      title="Plano de estudos"
+      subtitle="Acompanhe sua rotina semanal e ajuste metas sem perder o ritmo."
+      action={data && (
+        <CognixButton
+          type="button"
+          variant="secondary"
+          onClick={() => setEditing((v) => !v)}
+        >
+          {editing ? "Cancelar" : "Editar"}
+        </CognixButton>
+      )}
+    >
       {data && !data.configured && !editing && (
-        <div className="rounded-[20px] bg-primary/5 border border-primary/20 p-6 text-center">
-          <p className="text-base font-bold text-foreground">Configure seu plano</p>
-          <p className="mt-1 text-sm text-muted">
-            Defina sua meta de estudos semanal para acompanhar o progresso.
-          </p>
-          <button
-            onClick={() => setEditing(true)}
-            className="mt-4 rounded-[12px] bg-primary px-6 py-2.5 text-sm font-bold text-white"
-          >
-            Configurar agora
-          </button>
-        </div>
+        <CognixStateCard
+          tone="primary"
+          title="Configure seu plano"
+          description="Defina sua meta de estudos semanal para acompanhar o progresso."
+          action={
+            <CognixButton
+              type="button"
+              onClick={() => setEditing(true)}
+            >
+              Configurar agora
+            </CognixButton>
+          }
+        />
       )}
 
       {data && data.configured && !editing && (
@@ -91,7 +100,7 @@ export function StudyPlanScreen() {
           onCancel={() => setEditing(false)}
         />
       )}
-    </div>
+    </CognixPage>
   );
 }
 
@@ -103,7 +112,7 @@ function WeeklyProgress({ data }: { data: StudyPlanData }) {
       goal: data.activeDaysGoal,
       percent: data.activeDaysPercent,
       unit: "dias",
-      color: "from-primary to-primary-dim",
+      tone: "primary" as const,
     },
     {
       label: "Minutos estudados",
@@ -111,7 +120,7 @@ function WeeklyProgress({ data }: { data: StudyPlanData }) {
       goal: data.weeklyMinutesTarget,
       percent: data.minutesPercent,
       unit: "min",
-      color: "from-secondary to-secondary",
+      tone: "success" as const,
     },
     {
       label: "Questões respondidas",
@@ -119,23 +128,22 @@ function WeeklyProgress({ data }: { data: StudyPlanData }) {
       goal: data.weeklyQuestionsGoal,
       percent: data.questionsPercent,
       unit: "questões",
-      color: "from-accent to-accent",
+      tone: "warning" as const,
     },
   ];
+  const completionTone = data.weeklyCompletionPercent >= 100
+    ? "success"
+    : data.weeklyCompletionPercent >= 50
+    ? "warning"
+    : "default";
 
   return (
-    <div className="rounded-[20px] bg-surface p-6 shadow-[0_4px_24px_rgba(0,0,0,0.07)]">
+    <CognixCard className="p-6">
       <div className="mb-5 flex items-center justify-between">
-        <p className="font-bold text-foreground">Esta semana</p>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-          data.weeklyCompletionPercent >= 100
-            ? "bg-green-100 text-green-700"
-            : data.weeklyCompletionPercent >= 50
-            ? "bg-amber-100 text-amber-700"
-            : "bg-surface-high text-muted"
-        }`}>
+        <p className="font-black text-foreground">Esta semana</p>
+        <CognixBadge tone={completionTone}>
           {Math.min(data.weeklyCompletionPercent, 100)}% concluído
-        </span>
+        </CognixBadge>
       </div>
 
       <div className="grid gap-4">
@@ -147,16 +155,11 @@ function WeeklyProgress({ data }: { data: StudyPlanData }) {
                 {item.current} / {item.goal} {item.unit}
               </span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-surface-high">
-              <div
-                className={`h-full rounded-full bg-gradient-to-r ${item.color} transition-all duration-700`}
-                style={{ width: `${Math.min(item.percent, 100)}%` }}
-              />
-            </div>
+            <CognixProgress value={item.percent} tone={item.tone} />
           </div>
         ))}
       </div>
-    </div>
+    </CognixCard>
   );
 }
 
@@ -175,19 +178,16 @@ function GoalCards({ data }: { data: StudyPlanData }) {
     <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-3">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-[16px] bg-surface p-4 shadow-[0_2px_8px_rgba(0,0,0,0.05)]">
-            <p className="text-xs text-muted">{c.label}</p>
-            <p className="mt-1 text-lg font-black text-foreground">{c.value}</p>
-          </div>
+          <CognixMetricCard key={c.label} label={c.label} value={c.value} />
         ))}
       </div>
 
       {focusMode && (
-        <div className="rounded-[16px] bg-primary/5 border border-primary/15 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Foco</p>
-          <p className="mt-1 text-sm font-bold text-foreground">{focusMode.label}</p>
+        <CognixCard className="p-4">
+          <CognixBadge tone="primary">Foco</CognixBadge>
+          <p className="mt-3 text-sm font-bold text-foreground">{focusMode.label}</p>
           <p className="text-xs text-muted">{focusMode.desc}</p>
-        </div>
+        </CognixCard>
       )}
     </div>
   );
@@ -222,8 +222,11 @@ function EditForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-5 rounded-[20px] bg-surface p-6 shadow-[0_4px_24px_rgba(0,0,0,0.07)]">
-      <p className="font-bold text-foreground">Configurar plano</p>
+    <form onSubmit={handleSubmit} className="cognix-surface grid gap-5 rounded-[20px] border border-border p-6 shadow-[0_10px_30px_rgba(21,33,61,0.08)]">
+      <div>
+        <CognixBadge tone="primary">Plano semanal</CognixBadge>
+        <p className="mt-3 font-black text-foreground">Configurar plano</p>
+      </div>
 
       <label className="grid gap-1.5">
         <span className="text-xs font-semibold text-muted">Dias de estudo por semana</span>
@@ -324,20 +327,21 @@ function EditForm({
       </label>
 
       <div className="flex gap-3 pt-2">
-        <button
+        <CognixButton
           type="button"
           onClick={onCancel}
-          className="flex-1 rounded-[12px] border border-border py-3 text-sm font-bold text-muted"
+          variant="secondary"
+          className="flex-1 py-3"
         >
           Cancelar
-        </button>
-        <button
+        </CognixButton>
+        <CognixButton
           type="submit"
           disabled={saving}
-          className="flex-1 rounded-[12px] bg-gradient-to-br from-primary to-primary-dim py-3 text-sm font-bold text-white disabled:opacity-60"
+          className="flex-1 py-3"
         >
-          {saving ? "Salvando…" : "Salvar plano"}
-        </button>
+          {saving ? "Salvando..." : "Salvar plano"}
+        </CognixButton>
       </div>
     </form>
   );

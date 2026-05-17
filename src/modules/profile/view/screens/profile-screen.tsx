@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { auth } from "@/src/lib/firebase";
 import { useProfile } from "@/src/modules/profile/controller/use-profile";
+import {
+  CognixBadge,
+  CognixButton,
+  CognixCard,
+  CognixMetricCard,
+  CognixPage,
+  CognixStateCard,
+} from "@/src/shared/view/components/cognix-ui";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import type { ProfileAvatarStoreItem, ProfileScoreData } from "@/src/modules/profile/model/profile-types";
@@ -70,22 +78,19 @@ export function ProfileScreen() {
 
   if (error || !data) {
     return (
-      <div className="rounded-[16px] bg-red-50 px-6 py-4 text-sm text-red-600">
-        {error || "Erro ao carregar perfil."}
-      </div>
+      <CognixStateCard
+        tone="danger"
+        title="Não foi possível carregar o perfil"
+        description={error || "Erro ao carregar perfil."}
+      />
     );
   }
 
   const user = auth.currentUser;
 
   return (
-    <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-black text-foreground">Perfil</h1>
-      </div>
-
-      {/* Profile card */}
-      <div className="rounded-[20px] bg-surface p-6 shadow-[0_4px_24px_rgba(0,0,0,0.07)]">
+    <CognixPage title="Perfil" subtitle="Conta, avatar e evolução do seu progresso no Cognix.">
+      <CognixCard className="p-6">
         <div className="flex items-center gap-5">
           <div className="relative shrink-0">
             <AvatarImage seed={data.equippedAvatarSeed || "default"} size={80} />
@@ -106,22 +111,18 @@ export function ProfileScreen() {
             </p>
             <p className="truncate text-sm text-muted">{user?.email}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary">
-                {data.level}
-              </span>
+              <CognixBadge tone="primary">{data.level}</CognixBadge>
               <span className="flex items-center gap-1 text-xs text-muted">
-                <span className="text-accent font-bold">⬡</span>
+                <CoinsIcon />
                 <span className="font-bold text-foreground">{(data.coinsBalance ?? 0).toFixed(1)}</span> coins
               </span>
             </div>
           </div>
         </div>
-      </div>
+      </CognixCard>
 
-      {/* Stats */}
       <StatsGrid data={data} />
 
-      {/* Avatar store modal */}
       {showStore && (
         <AvatarStore
           data={data}
@@ -131,20 +132,21 @@ export function ProfileScreen() {
         />
       )}
 
-      {/* Account */}
-      <div className="rounded-[20px] bg-surface p-5 shadow-[0_2px_12px_rgba(0,0,0,0.06)]">
-        <p className="mb-3 text-sm font-bold text-foreground">Conta</p>
-        <button
+      <CognixCard>
+        <p className="mb-3 text-sm font-black text-foreground">Conta</p>
+        <CognixButton
+          type="button"
           onClick={handleLogout}
-          className="flex w-full items-center justify-between rounded-[12px] px-4 py-3 text-sm font-semibold text-muted transition hover:bg-surface-low hover:text-foreground"
+          variant="secondary"
+          className="w-full justify-between"
         >
           Sair da conta
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
           </svg>
-        </button>
-      </div>
-    </div>
+        </CognixButton>
+      </CognixCard>
+    </CognixPage>
   );
 }
 
@@ -159,16 +161,13 @@ function StatsGrid({ data }: { data: ProfileScoreData }) {
     { label: "Precisão", value: `${Math.round(data.accuracyPercent ?? 0)}%` },
     { label: "Cobertura", value: `${coveragePercent}%` },
     { label: "Sessões", value: (data.completedSessions ?? 0).toString() },
-    { label: "Sequência", value: `${data.currentStreakDays ?? 0}d 🔥` },
+    { label: "Sequência", value: `${data.currentStreakDays ?? 0}d` },
   ];
 
   return (
-    <div className="grid grid-cols-3 gap-3">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {stats.map((s) => (
-        <div key={s.label} className="rounded-[16px] bg-surface p-3 shadow-[0_2px_8px_rgba(0,0,0,0.05)] text-center">
-          <p className="text-[10px] text-muted">{s.label}</p>
-          <p className="mt-1 text-lg font-black text-foreground">{s.value}</p>
-        </div>
+        <CognixMetricCard key={s.label} label={s.label} value={s.value} />
       ))}
     </div>
   );
@@ -195,10 +194,10 @@ function AvatarStore({
         <div className="flex items-center justify-between border-b border-border p-5">
           <p className="font-bold text-foreground">Loja de Avatares</p>
           <div className="flex items-center gap-1 rounded-full bg-surface-low px-3 py-1 text-sm">
-            <span className="font-bold text-accent">⬡</span>
+            <CoinsIcon />
             <span className="font-bold">{(data.coinsBalance ?? 0).toFixed(1)}</span>
           </div>
-          <button onClick={onClose} className="ml-3 text-muted hover:text-foreground">
+          <button type="button" onClick={onClose} aria-label="Fechar loja de avatares" className="ml-3 text-muted hover:text-foreground">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -206,10 +205,10 @@ function AvatarStore({
         </div>
 
         <div className="flex gap-2 p-4">
-          <button onClick={() => setTab("owned")} className={`flex-1 rounded-[10px] py-2 text-sm font-bold transition ${tab === "owned" ? "bg-primary text-white" : "bg-surface-high text-muted"}`}>
+          <button type="button" onClick={() => setTab("owned")} className={`flex-1 rounded-[10px] py-2 text-sm font-bold transition ${tab === "owned" ? "bg-primary text-white" : "bg-surface-high text-muted"}`}>
             Meus avatares ({owned.length})
           </button>
-          <button onClick={() => setTab("store")} className={`flex-1 rounded-[10px] py-2 text-sm font-bold transition ${tab === "store" ? "bg-primary text-white" : "bg-surface-high text-muted"}`}>
+          <button type="button" onClick={() => setTab("store")} className={`flex-1 rounded-[10px] py-2 text-sm font-bold transition ${tab === "store" ? "bg-primary text-white" : "bg-surface-high text-muted"}`}>
             Loja ({store.length})
           </button>
         </div>
@@ -226,7 +225,7 @@ function AvatarStore({
         </div>
 
         <div className="border-t border-border p-4">
-          <button onClick={onClose} className="w-full rounded-[12px] bg-surface-high py-2.5 text-sm font-bold text-muted">
+          <button type="button" onClick={onClose} className="w-full rounded-[12px] bg-surface-high py-2.5 text-sm font-bold text-muted">
             Fechar
           </button>
         </div>
@@ -268,11 +267,24 @@ function AvatarStoreItem({
         {item.title}
       </p>
       {!item.owned && (
-        <p className="text-[9px] font-bold text-accent">⬡ {item.costCoins.toFixed(1)}</p>
+        <p className="flex items-center gap-1 text-[9px] font-bold text-accent">
+          <CoinsIcon />
+          {item.costCoins.toFixed(1)}
+        </p>
       )}
       {item.equipped && (
         <span className="text-[9px] font-bold text-primary">Em uso</span>
       )}
     </button>
+  );
+}
+
+function CoinsIcon() {
+  return (
+    <svg className="h-[13px] w-[13px] text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2 3 7l9 5 9-5-9-5Z" />
+      <path d="m3 12 9 5 9-5" />
+      <path d="m3 17 9 5 9-5" />
+    </svg>
   );
 }

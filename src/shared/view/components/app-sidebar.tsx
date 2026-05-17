@@ -3,75 +3,119 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { auth } from "@/src/lib/firebase";
 import { type User } from "firebase/auth";
+import { auth } from "@/src/lib/firebase";
 import { useTheme } from "@/src/shared/view/providers/theme-provider";
 
+type IconProps = { className?: string };
+
+const iconClass = "h-5 w-5";
+
+function HomeIcon({ className = iconClass }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 10v10h14V10" />
+      <path d="M9.5 20v-6h5v6" />
+    </svg>
+  );
+}
+
+function BookIcon({ className = iconClass }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22z" />
+      <path d="M4 5.5V22" />
+      <path d="M8 6h8" />
+      <path d="M8 10h7" />
+    </svg>
+  );
+}
+
+function ChartIcon({ className = iconClass }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 19V5" />
+      <path d="M4 19h16" />
+      <path d="m7 15 3.5-4 3 2.5L19 7" />
+    </svg>
+  );
+}
+
+function CalendarIcon({ className = iconClass }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="5" width="16" height="15" rx="3" />
+      <path d="M8 3v4" />
+      <path d="M16 3v4" />
+      <path d="M4 10h16" />
+    </svg>
+  );
+}
+
+function UserIcon({ className = iconClass }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+    </svg>
+  );
+}
+
+function SunIcon({ className = iconClass }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" />
+      <path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" />
+      <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
+  );
+}
+
+function MoonIcon({ className = iconClass }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 7 7 0 1 0 20 14.5z" />
+    </svg>
+  );
+}
+
+function LogoutIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  );
+}
+
 const NAV_ITEMS = [
-  {
-    href: "/dashboard",
-    label: "Início",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        <polyline points="9 22 9 12 15 12 15 22" />
-      </svg>
-    ),
-  },
-  {
-    href: "/treino",
-    label: "Treino",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-      </svg>
-    ),
-  },
-  {
-    href: "/desempenho",
-    label: "Desempenho",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="18" y1="20" x2="18" y2="10" />
-        <line x1="12" y1="20" x2="12" y2="4" />
-        <line x1="6" y1="20" x2="6" y2="14" />
-      </svg>
-    ),
-  },
-  {
-    href: "/plano",
-    label: "Plano",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-        <line x1="16" y1="2" x2="16" y2="6" />
-        <line x1="8" y1="2" x2="8" y2="6" />
-        <line x1="3" y1="10" x2="21" y2="10" />
-      </svg>
-    ),
-  },
-  {
-    href: "/perfil",
-    label: "Perfil",
-    icon: (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-        <circle cx="12" cy="7" r="4" />
-      </svg>
-    ),
-  },
+  { href: "/dashboard", label: "Início", mobileLabel: "Início", helper: "Visão geral", icon: HomeIcon },
+  { href: "/treino", label: "Treino", mobileLabel: "Treino", helper: "Questões e simulados", icon: BookIcon },
+  { href: "/plano", label: "Plano", mobileLabel: "Plano", helper: "Rotina semanal", icon: CalendarIcon },
+  { href: "/desempenho", label: "Desempenho", mobileLabel: "Análise", helper: "Indicadores", icon: ChartIcon },
+  { href: "/perfil", label: "Perfil", mobileLabel: "Perfil", helper: "Conta e avatar", icon: UserIcon },
 ];
 
-function AvatarCircle({ user }: { user: User }) {
-  const initials = (user.displayName ?? user.email ?? "?")
-    .split(" ")
+function userInitials(user: User) {
+  return (user.displayName ?? user.email ?? "?")
+    .split(/\s+/)
     .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("") || "?";
+}
+
+function AvatarCircle({ user }: { user: User }) {
   return (
-    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dim text-xs font-bold text-white">
-      {initials || "?"}
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-primary to-primary-dim text-sm font-black text-white shadow-[0_8px_20px_rgba(92,99,230,0.24)]">
+      {userInitials(user)}
     </div>
   );
 }
@@ -80,6 +124,7 @@ export function AppSidebar({ user }: { user: User }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggle } = useTheme();
+  const ThemeIcon = theme === "dark" ? SunIcon : MoonIcon;
 
   async function handleLogout() {
     await signOut(auth);
@@ -88,111 +133,101 @@ export function AppSidebar({ user }: { user: User }) {
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface md:flex">
-        <div className="flex h-16 items-center px-6">
-          <span className="text-xl font-black tracking-tight text-primary">Cognix</span>
-        </div>
-
-        <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + "/");
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-semibold transition-colors ${
-                  active
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted hover:bg-surface-low hover:text-foreground"
-                }`}
-              >
-                <span className={active ? "text-primary" : ""}>{item.icon}</span>
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-border p-3 grid gap-1">
-          {/* Theme toggle */}
-          <button
-            onClick={toggle}
-            className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-semibold text-muted transition hover:bg-surface-low hover:text-foreground"
-          >
-            {theme === "dark" ? (
-              <>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-                </svg>
-                Modo claro
-              </>
-            ) : (
-              <>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                </svg>
-                Modo escuro
-              </>
-            )}
-          </button>
-
-          {/* User + logout */}
-          <div className="flex items-center gap-3 rounded-[12px] p-2">
-            <AvatarCircle user={user} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-foreground">
-                {user.displayName ?? "Usuário"}
-              </p>
-              <p className="truncate text-[10px] text-muted">{user.email}</p>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 border-r border-border/80 bg-surface/90 px-4 py-5 backdrop-blur-xl md:block">
+        <div className="flex h-full flex-col">
+          <Link href="/dashboard" className="flex items-center gap-3 rounded-[18px] px-2 py-1.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-[16px] bg-gradient-to-br from-primary to-primary-dim text-lg font-black text-white shadow-[0_10px_28px_rgba(92,99,230,0.28)]">
+              C
             </div>
+            <div>
+              <p className="font-display text-xl font-black leading-none text-foreground">Cognix</p>
+              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Hub de estudos</p>
+            </div>
+          </Link>
+
+          <nav className="mt-7 grid gap-1.5" aria-label="Navegação principal">
+            {NAV_ITEMS.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(item.href + "/");
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={[
+                    "group flex items-center gap-3 rounded-[16px] border px-3 py-3 transition",
+                    active
+                      ? "border-primary/18 bg-primary/10 text-primary shadow-[0_10px_24px_rgba(92,99,230,0.10)]"
+                      : "border-transparent text-muted hover:border-border hover:bg-surface-low hover:text-foreground",
+                  ].join(" ")}
+                >
+                  <span className={active ? "text-primary" : "text-muted group-hover:text-foreground"}>
+                    <Icon />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-extrabold leading-tight">{item.label}</span>
+                    <span className="block truncate text-[11px] font-medium text-muted">{item.helper}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="mt-auto grid gap-3">
             <button
-              onClick={handleLogout}
-              title="Sair"
-              className="shrink-0 rounded-lg p-1.5 text-muted transition hover:bg-surface-low hover:text-foreground"
+              onClick={toggle}
+              className="flex items-center gap-3 rounded-[16px] border border-border bg-surface-low px-3 py-3 text-left text-sm font-extrabold text-foreground transition hover:bg-surface-high"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
+              <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-surface text-primary">
+                <ThemeIcon />
+              </span>
+              <span>
+                <span className="block">{theme === "dark" ? "Modo claro" : "Modo escuro"}</span>
+                <span className="block text-[11px] font-medium text-muted">Alternar tema</span>
+              </span>
             </button>
+
+            <div className="rounded-[18px] border border-border bg-surface-low p-3">
+              <div className="flex items-center gap-3">
+                <AvatarCircle user={user} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-extrabold text-foreground">
+                    {user.displayName ?? "Usuário"}
+                  </p>
+                  <p className="truncate text-xs text-muted">{user.email}</p>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  title="Sair"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] text-muted transition hover:bg-surface hover:text-danger"
+                >
+                  <LogoutIcon />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </aside>
 
-      {/* Mobile bottom navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-surface md:hidden">
+      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 rounded-[20px] border border-border bg-surface/95 p-1.5 shadow-[0_16px_38px_rgba(21,33,61,0.16)] backdrop-blur-xl md:hidden" aria-label="Navegação principal">
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
+          const Icon = item.icon;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-semibold transition-colors ${
-                active ? "text-primary" : "text-muted"
-              }`}
+              aria-current={active ? "page" : undefined}
+              className={[
+                "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[15px] text-[10px] font-extrabold transition",
+                active ? "bg-primary/10 text-primary" : "text-muted",
+              ].join(" ")}
             >
-              {item.icon}
-              {item.label}
+              <Icon className="h-[19px] w-[19px]" />
+              <span className="max-w-full truncate">{item.mobileLabel}</span>
             </Link>
           );
         })}
-        <button
-          onClick={toggle}
-          className="flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-semibold text-muted transition-colors"
-        >
-          {theme === "dark" ? (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-            </svg>
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-            </svg>
-          )}
-          Tema
-        </button>
       </nav>
     </>
   );
