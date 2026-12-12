@@ -84,3 +84,14 @@ export interface ProfileScoreData {
   attentionAccuracyThreshold: number;
   aiInsight?: ProfilePerformanceInsight;
 }
+
+export type ProfileAvatarEconomy = Pick<
+  ProfileScoreData,
+  "coinsBalance" | "coinsHalfUnits" | "equippedAvatarSeed" | "ownedAvatarSeeds" | "avatarStore"
+>;
+
+export interface AvatarSelectResult {
+  status: string;
+  missingCoins: number;
+  economy: ProfileAvatarEconomy;
+}

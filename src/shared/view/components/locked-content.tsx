@@ -2,7 +2,7 @@
 
 import { useEntitlements } from "@/src/modules/entitlements/controller/use-entitlements";
 import type { EntitlementStatus } from "@/src/modules/entitlements/model/entitlements-types";
-import { Button, CoverCard, LoadingBlock, MessageBox } from "@/src/shared/view/components/cognix-ui";
+import { Button, ButtonLink, CoverCard, LoadingBlock, MessageBox } from "@/src/shared/view/components/cognix-ui";
 
 const FEATURES = [
   "Treino por categoria",
@@ -140,7 +140,9 @@ function StatusContent({
             Ativar experiência gratuita
           </Button>
         ) : (
-          <Button block>Assinar Cognix Premium</Button>
+          <ButtonLink href="/assinatura" block>
+            Ver planos
+          </ButtonLink>
         )}
       </div>
 

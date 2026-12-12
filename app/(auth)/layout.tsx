@@ -1,5 +1,6 @@
 import { CognixLogo } from "@/src/shared/view/components/cognix-ui";
 import { ThemeToggleButton } from "@/src/shared/view/components/theme-toggle-button";
+import { SignedOutOnly } from "@/src/modules/auth/view/components/signed-out-only";
 
 /**
  * Auth screens: on wide screens a painting panel (the app's onboarding cover,
@@ -44,7 +45,9 @@ export default function AuthLayout({
           <ThemeToggleButton />
         </div>
         <div className="flex flex-1 justify-center px-5 pb-12 pt-8 md:items-center md:pt-0">
-          <div className="w-full max-w-[440px]">{children}</div>
+          <div className="w-full max-w-[440px]">
+            <SignedOutOnly>{children}</SignedOutOnly>
+          </div>
         </div>
       </main>
     </div>

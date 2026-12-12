@@ -14,6 +14,7 @@ import {
   MessageBox,
   Notice,
   PageTitle,
+  ProgressBar,
   Section,
   SectionTitle,
   Stat,
@@ -24,10 +25,11 @@ import type {
   ProfileRecentActivityDay,
   ProfileScoreData,
 } from "@/src/modules/profile/model/profile-types";
+import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
 
 /** Web twin of the app's Home tab (lib/pages/home/home_tab.dart). */
 export function DashboardScreen() {
-  const { profile, recommendations, loading, locked, error } = useDashboard();
+  const { profile, recommendations, studyPlan, studyPlanLoading, loading, locked, error } = useDashboard();
 
   if (loading) return <LoadingBlock />;
 
@@ -44,9 +46,9 @@ export function DashboardScreen() {
       <div>
         <TrainSection />
 
-        <WeeklyPlanSection />
+        <WeeklyPlanSection plan={studyPlan} loading={studyPlanLoading} />
 
-        {profile && <WeekSection profile={profile} />}
+        {profile && <WeekSection profile={profile} plan={studyPlan} planLoading={studyPlanLoading} />}
 
         <RecommendationsSection
           subtitle={recommendations?.subtitle ?? ""}
@@ -94,15 +96,20 @@ function TrainSection() {
 
 /* ─── Plano da semana (HomeWeeklyPlan) ─── */
 
-function WeeklyPlanSection() {
+function WeeklyPlanSection({ plan, loading }: { plan: StudyPlanData | null; loading: boolean }) {
+  const configured = plan?.configured ?? false;
+  const percent = Math.max(0, Math.min(100, Math.round(plan?.weeklyCompletionPercent ?? 0)));
   return (
     <Section>
       <SectionTitle
         title="Plano da semana"
-        subtitle="Defina quanto quer estudar por semana e acompanhe a meta."
+        subtitle={
+          loading ? "\u00a0" : configured ? `${percent}% da meta da semana` : "Defina quanto quer estudar por semana."
+        }
       />
+      {!loading && configured && <ProgressBar value={percent} className="mb-4 md:max-w-[460px]" />}
       <ButtonLink href="/plano" variant="primary" size="lg" block className="md:w-auto md:min-w-[280px]">
-        Abrir plano
+        {configured ? "Abrir plano" : "Montar plano"}
       </ButtonLink>
     </Section>
   );
@@ -163,7 +170,14 @@ function lastSevenDays(activity: ProfileRecentActivityDay[]): WeekDay[] {
   });
 }
 
-function weekSummary(streak: number) {
+/** Same line as the app's HomeWeekStreak._summary: days left to the plan's goal, else the streak. */
+function weekSummary(streak: number, plan: StudyPlanData | null) {
+  if (plan?.configured) {
+    const remaining = Math.max(0, plan.activeDaysGoal - plan.activeDaysThisWeek);
+    if (remaining === 1) return "Mais 1 dia e você bate a meta.";
+    if (remaining > 1) return `Mais ${remaining} dias e você bate a meta.`;
+    return "Meta de dias batida esta semana.";
+  }
   if (streak === 1) return "1 dia seguido.";
   if (streak > 1) return `${streak} dias seguidos.`;
   return "Responda uma questão hoje para começar.";
@@ -182,7 +196,15 @@ function AnswerBubble({ label, marked }: { label: string; marked: boolean }) {
   );
 }
 
-function WeekSection({ profile }: { profile: ProfileScoreData }) {
+function WeekSection({
+  profile,
+  plan,
+  planLoading,
+}: {
+  profile: ProfileScoreData;
+  plan: StudyPlanData | null;
+  planLoading: boolean;
+}) {
   const activity = profile.recentActivityWindow ?? [];
   const days = lastSevenDays(activity);
   const recent = activity.slice(-21);
@@ -207,7 +229,9 @@ function WeekSection({ profile }: { profile: ProfileScoreData }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[15px] text-muted">{weekSummary(profile.currentStreakDays)}</p>
+      <p className="mt-2 text-[15px] text-muted">
+        {planLoading ? "\u00a0" : weekSummary(profile.currentStreakDays, plan)}
+      </p>
 
       {recent.length > 0 && (
         <div className="mt-6">

@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { auth } from "@/src/lib/firebase";
-import { useProfile } from "@/src/modules/profile/controller/use-profile";
+import { AvatarSelectError, useProfile } from "@/src/modules/profile/controller/use-profile";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
   Button,
   ChoiceChips,
+  ListRow,
   LoadingBlock,
   MessageBox,
   ProgressBar,
@@ -236,6 +237,9 @@ export function ProfileScreen() {
               <span className="min-w-0 truncate text-[15px] text-muted">{user.email}</span>
             </div>
           )}
+          <div>
+            <ListRow title="Assinatura" subtitle="Planos e pagamento" href="/assinatura" />
+          </div>
           <button
             type="button"
             onClick={handleLogout}
@@ -379,7 +383,7 @@ function AvatarStore({
   onEquip: (seed: string) => Promise<void>;
   onClose: () => void;
 }) {
-  // The controller only patches `equippedAvatarSeed` after equipping, so derive "equipped" from it.
+  // "Em uso" follows the equipped seed, the single source of truth shared with the header.
   const items = (data.avatarStore ?? []).map((item) => ({
     ...item,
     equipped: item.seed === data.equippedAvatarSeed,
@@ -414,8 +418,12 @@ function AvatarStore({
     setFailed("");
     try {
       await onEquip(selected.seed);
-    } catch {
-      setFailed("Não deu para trocar o avatar agora. Tente de novo.");
+    } catch (err) {
+      setFailed(
+        err instanceof AvatarSelectError && err.missingCoins > 0
+          ? `Faltam ${formatCoinsWithUnit(err.missingCoins)} para esse avatar.`
+          : "Não deu para trocar o avatar agora. Tente de novo.",
+      );
     }
   }
 

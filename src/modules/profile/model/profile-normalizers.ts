@@ -1,4 +1,5 @@
 import type {
+  AvatarSelectResult,
   ProfileAvatarStoreItem,
   ProfileDisciplineStat,
   ProfilePerformanceInsight,
@@ -10,6 +11,35 @@ import type {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApiRecord = Record<string, any>;
+
+function normAvatarStore(a: ApiRecord): ProfileAvatarStoreItem {
+  return {
+    seed: String(a.seed ?? ""),
+    title: String(a.title ?? ""),
+    theme: String(a.theme ?? ""),
+    rarity: String(a.rarity ?? ""),
+    costCoins: Number(a.cost_coins ?? a.costCoins ?? 0),
+    costHalfUnits: Number(a.cost_half_units ?? a.costHalfUnits ?? 0),
+    owned: Boolean(a.owned),
+    equipped: Boolean(a.equipped),
+    affordable: Boolean(a.affordable),
+    isDefault: Boolean(a.is_default ?? a.isDefault),
+  };
+}
+
+export function normalizeAvatarSelectResult(raw: ApiRecord): AvatarSelectResult {
+  return {
+    status: String(raw.status ?? ""),
+    missingCoins: Number(raw.missing_coins ?? 0),
+    economy: {
+      coinsBalance: Number(raw.coins_balance ?? 0),
+      coinsHalfUnits: Number(raw.coins_half_units ?? 0),
+      equippedAvatarSeed: String(raw.equipped_avatar_seed ?? ""),
+      ownedAvatarSeeds: (raw.owned_avatar_seeds ?? []) as string[],
+      avatarStore: ((raw.avatar_store ?? []) as ApiRecord[]).map(normAvatarStore),
+    },
+  };
+}
 
 export function normalizeProfile(raw: ApiRecord): ProfileScoreData {
   const normActivity = (a: ApiRecord): ProfileRecentActivityDay => ({
@@ -49,19 +79,6 @@ export function normalizeProfile(raw: ApiRecord): ProfileScoreData {
     nextAction: String(ai.next_action ?? ai.nextAction ?? ""),
     confidence: Number(ai.confidence ?? 0),
     generatedAt: ai.generated_at ?? ai.generatedAt,
-  });
-
-  const normAvatarStore = (a: ApiRecord): ProfileAvatarStoreItem => ({
-    seed: String(a.seed ?? ""),
-    title: String(a.title ?? ""),
-    theme: String(a.theme ?? ""),
-    rarity: String(a.rarity ?? ""),
-    costCoins: Number(a.cost_coins ?? a.costCoins ?? 0),
-    costHalfUnits: Number(a.cost_half_units ?? a.costHalfUnits ?? 0),
-    owned: Boolean(a.owned),
-    equipped: Boolean(a.equipped),
-    affordable: Boolean(a.affordable),
-    isDefault: Boolean(a.is_default ?? a.isDefault),
   });
 
   const aiRaw = raw.ai_insight ?? raw.aiInsight;

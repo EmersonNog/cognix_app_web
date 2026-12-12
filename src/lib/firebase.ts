@@ -14,3 +14,5 @@ const app =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
 export const auth = getAuth(app);
+// Password-reset e-mails and the Google sign-in window in Portuguese.
+auth.languageCode = "pt-BR";

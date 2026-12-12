@@ -1,5 +1,12 @@
 import { api } from "@/src/lib/api-client";
-import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
+import type {
+  StudyPlanData,
+  StudyPlanInput,
+  StudyPlanPriorityOptions,
+} from "@/src/modules/study-plan/model/study-plan-types";
+
+/** Same cap as the API (services/study_plan/constants.py MAX_PRIORITY_DISCIPLINES). */
+export const MAX_PRIORITY_DISCIPLINES = 4;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalize(raw: Record<string, any>): StudyPlanData {
@@ -31,15 +38,38 @@ export function fetchStudyPlan(): Promise<StudyPlanData> {
   return api.get<Record<string, any>>("/study-plan").then(normalize);
 }
 
-export function saveStudyPlan(payload: Partial<StudyPlanData>): Promise<StudyPlanData> {
-  const body: Record<string, unknown> = {};
-  if (payload.studyDaysPerWeek  != null) body.study_days_per_week    = payload.studyDaysPerWeek;
-  if (payload.minutesPerDay     != null) body.minutes_per_day        = payload.minutesPerDay;
-  if (payload.weeklyQuestionsGoal != null) body.weekly_questions_goal = payload.weeklyQuestionsGoal;
-  if (payload.focusMode         != null) body.focus_mode             = payload.focusMode;
-  if (payload.preferredPeriod   != null) body.preferred_period       = payload.preferredPeriod;
-  if (payload.priorityDisciplines != null) body.priority_disciplines = payload.priorityDisciplines;
+function toBody(input: StudyPlanInput) {
+  return {
+    study_days_per_week: input.studyDaysPerWeek,
+    minutes_per_day: input.minutesPerDay,
+    weekly_questions_goal: input.weeklyQuestionsGoal,
+    focus_mode: input.focusMode,
+    preferred_period: input.preferredPeriod,
+    priority_disciplines: input.priorityDisciplines.slice(0, MAX_PRIORITY_DISCIPLINES),
+  };
+}
 
+export function saveStudyPlan(input: StudyPlanInput): Promise<StudyPlanData> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return api.post<Record<string, any>>("/study-plan", body).then(normalize);
+  return api.post<Record<string, any>>("/study-plan", toBody(input)).then(normalize);
+}
+
+/** Weekly progress the draft would give, without saving it (the summary updates as the student edits). */
+export function previewStudyPlan(input: StudyPlanInput): Promise<StudyPlanData> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return api.post<Record<string, any>>("/study-plan/preview", toBody(input)).then(normalize);
+}
+
+/** The user's exam and what it lets them prioritise; null while no exam is chosen. */
+export async function fetchPriorityOptions(): Promise<StudyPlanPriorityOptions | null> {
+  const { exam } = await api.get<{ exam: string | null }>("/users/exam");
+  const slug = String(exam ?? "").trim();
+  if (!slug) return null;
+  const res = await api.get<{ options?: unknown }>(
+    `/users/exam/${encodeURIComponent(slug)}/priority-options`,
+  );
+  const options = Array.isArray(res.options)
+    ? res.options.map((o) => String(o ?? "").trim()).filter((o) => o.length > 0)
+    : [];
+  return { exam: slug, options };
 }

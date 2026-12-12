@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useStudyPlan } from "@/src/modules/study-plan/controller/use-study-plan";
+import { MAX_PRIORITY_DISCIPLINES } from "@/src/modules/study-plan/model/study-plan-api";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
   Button,
@@ -14,7 +15,11 @@ import {
   StatRow,
   TextAction,
 } from "@/src/shared/view/components/cognix-ui";
-import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
+import type {
+  StudyPlanData,
+  StudyPlanInput,
+  StudyPlanPriorityOptions,
+} from "@/src/modules/study-plan/model/study-plan-types";
 
 // Same choices as the app (lib/pages/study_plan/widgets/study_plan_inputs.dart);
 // all inside the API's accepted ranges (days 1–7, minutes 15–240, questions 10–400).
@@ -36,6 +41,9 @@ const FOCUS_MODES = [
   { value: "desempenho", label: "Desempenho", desc: "Conta mais a quantidade de questões resolvidas." },
 ];
 
+// Exams studied by subject (matéria) rather than by ENEM area (StudyExam.isSubjectBased).
+const SUBJECT_BASED_EXAMS = ["oab", "revalida", "residencia"];
+
 /** Keeps a previously saved value selectable even when it is not one of the app's presets. */
 function withCurrent(options: number[], current: number) {
   const values = options.includes(current) ? options : [...options, current].sort((a, b) => a - b);
@@ -51,38 +59,59 @@ function savedStatus(updatedAt?: string) {
   return `Salvo em ${day}/${month}.`;
 }
 
+/** "Ciências Humanas e suas tecnologias" → "Ciências Humanas" (studyPlanShortName). Display only; the full name is saved. */
+function shortName(name: string) {
+  return name.replace(/ e suas tecnologias$/i, "").replace(", Códigos", "");
+}
+
+function inputFromPlan(plan: StudyPlanData): StudyPlanInput {
+  return {
+    studyDaysPerWeek: plan.studyDaysPerWeek,
+    minutesPerDay: plan.minutesPerDay,
+    weeklyQuestionsGoal: plan.weeklyQuestionsGoal,
+    focusMode: plan.focusMode,
+    preferredPeriod: plan.preferredPeriod,
+    priorityDisciplines: plan.priorityDisciplines.slice(0, MAX_PRIORITY_DISCIPLINES),
+  };
+}
+
 export function StudyPlanScreen() {
-  const { data, loading, saving, locked, error, save } = useStudyPlan();
+  const plan = useStudyPlan();
+  const { data, displayData, loading, locked, loadError, retry } = plan;
 
   if (loading) return <LoadingBlock label="Carregando plano…" />;
 
   if (locked) return <LockedContent />;
 
-  if (!data) {
+  if (loadError || !data || !displayData) {
     return (
       <div>
         <PageTitle title="Plano da semana" />
-        <MessageBox type="error">{error || "Não foi possível carregar o plano."}</MessageBox>
+        <div className="grid justify-items-center gap-3 py-16 text-center">
+          <p className="text-[18px] font-semibold text-foreground">Não foi possível carregar seu plano agora.</p>
+          <TextAction onClick={retry}>Tentar de novo</TextAction>
+        </div>
       </div>
     );
   }
 
   return (
     <div>
-      <PageTitle
-        title="Plano da semana"
-        subtitle={data.configured ? savedStatus(data.updatedAt) : "Ainda não salvo."}
+      <PageTitle title="Plano da semana" subtitle={data.configured ? savedStatus(data.updatedAt) : "Ainda não salvo."} />
+
+      <WeeklySummary data={displayData} />
+
+      <PlanForm
+        key={data.updatedAt ?? "new"}
+        data={data}
+        priorityOptions={plan.priorityOptions}
+        saving={plan.saving}
+        saveError={plan.saveError}
+        saved={plan.saved}
+        onChange={plan.requestPreview}
+        onReset={plan.clearPreview}
+        onSave={plan.save}
       />
-
-      {data.configured ? (
-        <WeeklySummary data={data} />
-      ) : (
-        <MessageBox type="info">
-          Defina sua meta de estudos semanal para acompanhar o progresso.
-        </MessageBox>
-      )}
-
-      <PlanForm key={data.updatedAt ?? "new"} data={data} saving={saving} error={error} onSave={save} />
     </div>
   );
 }
@@ -122,46 +151,57 @@ function GoalStat({ done, goal, label }: { done: number; goal: number; label: st
 
 function PlanForm({
   data,
+  priorityOptions,
   saving,
-  error,
+  saveError,
+  saved,
+  onChange,
+  onReset,
   onSave,
 }: {
   data: StudyPlanData;
+  priorityOptions: StudyPlanPriorityOptions | null;
   saving: boolean;
-  error: string;
-  onSave: (payload: Partial<StudyPlanData>) => Promise<void>;
+  saveError: boolean;
+  saved: boolean;
+  onChange: (input: StudyPlanInput) => void;
+  onReset: () => void;
+  onSave: (input: StudyPlanInput) => Promise<void>;
 }) {
-  const [days, setDays] = useState(data.studyDaysPerWeek);
-  const [minutes, setMinutes] = useState(data.minutesPerDay);
-  const [questions, setQuestions] = useState(data.weeklyQuestionsGoal);
-  const [focusMode, setFocusMode] = useState(data.focusMode);
-  const [period, setPeriod] = useState(data.preferredPeriod);
+  const initial = inputFromPlan(data);
+  const [draft, setDraft] = useState<StudyPlanInput>(initial);
 
   const dirty =
-    days !== data.studyDaysPerWeek ||
-    minutes !== data.minutesPerDay ||
-    questions !== data.weeklyQuestionsGoal ||
-    focusMode !== data.focusMode ||
-    period !== data.preferredPeriod;
+    draft.studyDaysPerWeek !== initial.studyDaysPerWeek ||
+    draft.minutesPerDay !== initial.minutesPerDay ||
+    draft.weeklyQuestionsGoal !== initial.weeklyQuestionsGoal ||
+    draft.focusMode !== initial.focusMode ||
+    draft.preferredPeriod !== initial.preferredPeriod ||
+    draft.priorityDisciplines.join("\n") !== initial.priorityDisciplines.join("\n");
+
+  function update(patch: Partial<StudyPlanInput>) {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    onChange(next);
+  }
+
+  function togglePriority(discipline: string) {
+    const current = draft.priorityDisciplines;
+    if (current.includes(discipline)) {
+      update({ priorityDisciplines: current.filter((d) => d !== discipline) });
+    } else if (current.length < MAX_PRIORITY_DISCIPLINES) {
+      update({ priorityDisciplines: [...current, discipline] });
+    }
+  }
 
   function reset() {
-    setDays(data.studyDaysPerWeek);
-    setMinutes(data.minutesPerDay);
-    setQuestions(data.weeklyQuestionsGoal);
-    setFocusMode(data.focusMode);
-    setPeriod(data.preferredPeriod);
+    setDraft(initial);
+    onReset();
   }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    void onSave({
-      studyDaysPerWeek: days,
-      minutesPerDay: minutes,
-      weeklyQuestionsGoal: questions,
-      focusMode,
-      preferredPeriod: period,
-      priorityDisciplines: data.priorityDisciplines,
-    });
+    void onSave(draft);
   }
 
   return (
@@ -172,8 +212,8 @@ function PlanForm({
             ariaLabel="Dias por semana"
             equalWidth
             options={withCurrent(DAY_OPTIONS, data.studyDaysPerWeek)}
-            value={days}
-            onChange={setDays}
+            value={draft.studyDaysPerWeek}
+            onChange={(studyDaysPerWeek) => update({ studyDaysPerWeek })}
           />
         </Question>
 
@@ -182,13 +222,19 @@ function PlanForm({
             ariaLabel="Minutos por dia"
             equalWidth
             options={withCurrent(MINUTES_OPTIONS, data.minutesPerDay)}
-            value={minutes}
-            onChange={setMinutes}
+            value={draft.minutesPerDay}
+            onChange={(minutesPerDay) => update({ minutesPerDay })}
           />
         </Question>
 
         <Question title="Melhor horário">
-          <ChoiceChips ariaLabel="Melhor horário" equalWidth options={PERIODS} value={period} onChange={setPeriod} />
+          <ChoiceChips
+            ariaLabel="Melhor horário"
+            equalWidth
+            options={PERIODS}
+            value={draft.preferredPeriod}
+            onChange={(preferredPeriod) => update({ preferredPeriod })}
+          />
         </Question>
       </div>
 
@@ -198,8 +244,8 @@ function PlanForm({
             ariaLabel="Meta de questões na semana"
             equalWidth
             options={withCurrent(QUESTION_OPTIONS, data.weeklyQuestionsGoal)}
-            value={questions}
-            onChange={setQuestions}
+            value={draft.weeklyQuestionsGoal}
+            onChange={(weeklyQuestionsGoal) => update({ weeklyQuestionsGoal })}
           />
         </Question>
 
@@ -210,16 +256,32 @@ function PlanForm({
                 key={f.value}
                 title={f.label}
                 description={f.desc}
-                selected={focusMode === f.value}
-                onSelect={() => setFocusMode(f.value)}
+                selected={draft.focusMode === f.value}
+                onSelect={() => update({ focusMode: f.value })}
               />
             ))}
           </div>
         </Question>
       </div>
 
+      {priorityOptions && (
+        <div className="mt-7 border-t border-border pt-7">
+          <PriorityPicker
+            exam={priorityOptions.exam}
+            options={priorityOptions.options}
+            selected={draft.priorityDisciplines}
+            onToggle={togglePriority}
+          />
+        </div>
+      )}
+
       <div className="mt-7 grid gap-3 border-t border-border pt-6">
-        {error && <MessageBox type="error">{error}</MessageBox>}
+        {saveError && (
+          <MessageBox type="error">Não foi possível salvar seu plano agora. Tente novamente.</MessageBox>
+        )}
+        {saved && !dirty && (
+          <MessageBox type="success">Plano de estudos salvo. Sua semana já foi atualizada.</MessageBox>
+        )}
         <Button type="submit" block loading={saving}>
           Salvar plano
         </Button>
@@ -230,6 +292,61 @@ function PlanForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** "Matérias/Disciplinas prioritárias": up to four free-width chips, grafite when chosen (StudyPlanOptionChip). */
+function PriorityPicker({
+  exam,
+  options,
+  selected,
+  onToggle,
+}: {
+  exam: string;
+  options: string[];
+  selected: string[];
+  onToggle: (discipline: string) => void;
+}) {
+  const count = selected.length;
+  // A saved priority the exam no longer offers stays visible so it can be removed.
+  const all = [...options, ...selected.filter((s) => !options.includes(s))];
+
+  return (
+    <Question
+      title={SUBJECT_BASED_EXAMS.includes(exam) ? "Matérias prioritárias" : "Disciplinas prioritárias"}
+      hint={`Escolha até ${MAX_PRIORITY_DISCIPLINES}. ${count} de ${MAX_PRIORITY_DISCIPLINES} escolhidas.`}
+    >
+      {all.length === 0 ? (
+        <p className="text-[15px] text-muted">Nenhuma opção disponível agora.</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {all.map((discipline) => {
+            const isSelected = selected.includes(discipline);
+            const enabled = isSelected || count < MAX_PRIORITY_DISCIPLINES;
+            return (
+              <button
+                key={discipline}
+                type="button"
+                aria-pressed={isSelected}
+                aria-label={discipline}
+                title={discipline}
+                disabled={!enabled}
+                onClick={() => onToggle(discipline)}
+                className={`h-11 rounded-[14px] border-[1.5px] px-3.5 text-[15px] font-semibold transition ${
+                  isSelected
+                    ? "border-foreground bg-foreground text-background"
+                    : enabled
+                      ? "border-border text-foreground hover:bg-surface-low"
+                      : "cursor-not-allowed border-border text-muted opacity-50"
+                }`}
+              >
+                {shortName(discipline)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </Question>
   );
 }
 
