@@ -28,7 +28,7 @@ export function Spinner({ size = 24 }: { size?: number }) {
 
 export function FullPageSpinner() {
   return (
-    <div className="flex min-h-svh items-center justify-center text-primary">
+    <div className="flex min-h-svh items-center justify-center text-foreground">
       <Spinner size={40} />
     </div>
   );

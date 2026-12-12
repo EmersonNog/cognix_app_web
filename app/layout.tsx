@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
+import { Archivo, Archivo_Black, Atkinson_Hyperlegible_Next, Cinzel } from "next/font/google";
 import { ThemeProvider } from "@/src/shared/view/providers/theme-provider";
 
 import "./globals.css";
+
+// Same type as the app: Archivo (UI), Atkinson Hyperlegible Next (reading text),
+// Cinzel (titles on cover paintings), Archivo Black (the "C_" logo).
+const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo", display: "swap" });
+const archivoBlack = Archivo_Black({ subsets: ["latin"], weight: "400", variable: "--font-archivo-black", display: "swap" });
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", display: "swap" });
+const cinzel = Cinzel({ subsets: ["latin"], weight: ["700"], variable: "--font-cinzel", display: "swap" });
 
 export const metadata: Metadata = {
   title: {
@@ -21,7 +29,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className="h-full scroll-smooth" suppressHydrationWarning>
+    <html
+      lang="pt-BR"
+      className={`h-full scroll-smooth ${archivo.variable} ${archivoBlack.variable} ${atkinson.variable} ${cinzel.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: ANTI_FOUC }} />
       </head>

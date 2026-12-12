@@ -1,31 +1,41 @@
+/*
+ * Cognix design system ("cartão-resposta"), same as the app (lib/theme/app_theme.dart).
+ * Grafite (ink) and white, Lápis for secondary text, Linha for hairlines,
+ * Marca-texto (brand lime) ONLY as a filled surface with ink on top, never as
+ * text or thin accents, and Caneta vermelha for errors.
+ * Type: Archivo for UI, titles and numbers; Atkinson Hyperlegible Next for
+ * reading text; Cinzel only for the titles printed on cover paintings.
+ */
 :root {
-  --background: #f5f7ff;
-  --foreground: #15213d;
-  --muted: #5d6a8a;
-  --border: rgba(93, 106, 138, 0.16);
+  --background: #ffffff;
+  --foreground: #1b1d1f;
+  --muted: #5f6368;
+  --border: #e3e4e0;
   --surface: #ffffff;
-  --surface-low: #eff3ff;
-  --surface-high: #e7ecfa;
-  --primary: #5c63e6;
-  --primary-dim: #8087f2;
-  --secondary: #2ea98f;
-  --secondary-dim: #b49af5;
-  --accent: #e29a28;
+  --surface-low: #f6f7f4;
+  --surface-container: #f1f2ee;
+  --surface-high: #e3e4e0;
+  --highlight: #c6ff00;
+  --on-highlight: #1b1d1f;
+  --accent: #4f6b00;
+  --success: #1e7f3c;
+  --danger: #d7261e;
 }
 
 .dark {
-  --background: #060e20;
-  --foreground: #dee5ff;
-  --muted: #9aa6c5;
-  --border: rgba(154, 166, 197, 0.14);
-  --surface: #0f1930;
-  --surface-low: #091328;
-  --surface-high: #141f38;
-  --primary: #a3a6ff;
-  --primary-dim: #6063ee;
-  --secondary: #7ed6c5;
-  --secondary-dim: #8455ef;
-  --accent: #ffc56e;
+  --background: #1b1d1f;
+  --foreground: #f4f5f2;
+  --muted: #a9adb2;
+  --border: #34383c;
+  --surface: #1b1d1f;
+  --surface-low: #202325;
+  --surface-container: #26292c;
+  --surface-high: #34383c;
+  --highlight: #c6ff00;
+  --on-highlight: #1b1d1f;
+  --accent: #c6ff00;
+  --success: #7bd88f;
+  --danger: #ff6b5e;
 }
 
 @variant dark (&:where(.dark, .dark *));
@@ -37,48 +47,53 @@
   --color-border: var(--border);
   --color-surface: var(--surface);
   --color-surface-low: var(--surface-low);
+  --color-surface-container: var(--surface-container);
   --color-surface-high: var(--surface-high);
-  --color-primary: var(--primary);
-  --color-primary-dim: var(--primary-dim);
-  --color-secondary: var(--secondary);
-  --color-secondary-dim: var(--secondary-dim);
+  --color-highlight: var(--highlight);
+  --color-on-highlight: var(--on-highlight);
   --color-accent: var(--accent);
-  --font-sans: "Manrope", "Segoe UI", sans-serif;
-  --font-display: "Plus Jakarta Sans", "Manrope", "Segoe UI", sans-serif;
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-archivo), "Segoe UI", sans-serif;
+  --font-reading: var(--font-atkinson), var(--font-archivo), sans-serif;
+  --font-cover: var(--font-cinzel), Georgia, serif;
+  --radius-control: 14px;
+  --radius-container: 20px;
 }
 
-* {
-  border-color: var(--border);
-}
+/*
+ * Element defaults live in the base layer: unlayered rules would beat every
+ * Tailwind utility (e.g. `a { color }` over `text-on-highlight`, `* { border-color }`
+ * over `border-foreground`).
+ */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 
-html {
-  min-height: 100%;
-  background: var(--background);
-}
+  html {
+    min-height: 100%;
+    background: var(--background);
+  }
 
-body {
-  min-height: 100svh;
-  color: var(--foreground);
-  background: linear-gradient(180deg, #f7f9ff 0%, #f3f6ff 100%);
-  background-attachment: fixed;
-}
+  body {
+    min-height: 100svh;
+    color: var(--foreground);
+    background: var(--background);
+  }
 
-.dark body {
-  background: linear-gradient(180deg, #060e20 0%, #091328 100%);
-}
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+  ::selection {
+    background: var(--highlight);
+    color: var(--on-highlight);
+  }
 
-::selection {
-  background: rgba(92, 99, 230, 0.18);
-  color: #15213d;
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
 }
-
-@keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-

@@ -15,6 +15,9 @@ import { AUTH_ROUTES } from "@/src/modules/auth/model/auth-routes";
 
 const EMAIL_REGEX = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 
+/** Same two steps as the app's sign-up: 0 = name and e-mail, 1 = password. */
+export type SignUpStep = 0 | 1;
+
 export function useSignUp() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -25,17 +28,34 @@ export function useSignUp() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<SignUpStep>(0);
+
+  function identityError() {
+    if (!name.trim()) return "Informe seu nome completo.";
+    if (!EMAIL_REGEX.test(email)) return "Informe um e-mail válido.";
+    return "";
+  }
+
+  function goToPasswordStep(e: React.FormEvent) {
+    e.preventDefault();
+    const message = identityError();
+    setError(message);
+    if (!message) setStep(1);
+  }
+
+  function backToIdentityStep() {
+    setError("");
+    setStep(0);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
 
-    if (!name.trim()) {
-      setError("Informe seu nome completo.");
-      return;
-    }
-    if (!EMAIL_REGEX.test(email)) {
-      setError("Informe um e-mail válido.");
+    const identity = identityError();
+    if (identity) {
+      setError(identity);
+      setStep(0);
       return;
     }
     if (password.length < 6) {
@@ -82,6 +102,9 @@ export function useSignUp() {
   }
 
   return {
+    step,
+    goToPasswordStep,
+    backToIdentityStep,
     name,
     setName,
     email,

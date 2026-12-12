@@ -7,121 +7,257 @@ import { auth } from "@/src/lib/firebase";
 import { useProfile } from "@/src/modules/profile/controller/use-profile";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
+import {
+  Button,
+  ChoiceChips,
+  LoadingBlock,
+  MessageBox,
+  ProgressBar,
+  Section,
+  SectionTitle,
+  Stat,
+  StatRow,
+  TextAction,
+} from "@/src/shared/view/components/cognix-ui";
 import type { ProfileAvatarStoreItem, ProfileScoreData } from "@/src/modules/profile/model/profile-types";
 
-const RARITY_COLORS: Record<string, string> = {
-  common: "border-border text-muted",
-  uncommon: "border-green-400 text-green-600",
-  rare: "border-blue-400 text-blue-600",
-  epic: "border-purple-400 text-purple-600",
-  legendary: "border-amber-400 text-amber-600",
-};
+// ── Formatting (mirrors cognix/lib/pages/profile/profile_format.dart) ──────────
 
-function avatarUrl(seed: string) {
-  return `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc`;
+function normalize(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
 }
 
-function AvatarImage({ seed, size = 80 }: { seed: string; size?: number }) {
+function formatCoins(coins: number) {
+  const value = Math.max(0, coins);
+  const hasFraction = Math.round(value * 10) % 10 !== 0;
+  return hasFraction ? value.toFixed(1).replace(".", ",") : value.toFixed(0);
+}
+
+function formatCoinsWithUnit(coins: number) {
+  const value = formatCoins(coins);
+  return value === "1" ? "1 moeda" : `${value} moedas`;
+}
+
+function formatStudyTime(totalSeconds: number) {
+  if (totalSeconds <= 0) return "0m";
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (hours > 0) return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m`;
+  return `${totalSeconds}s`;
+}
+
+const LEVEL_LABELS: Record<string, string> = {
+  iniciante: "Iniciante",
+  "em evolucao": "Em evolução",
+  dedicado: "Dedicado",
+  avancado: "Avançado",
+  "academico avancado": "Acadêmico avançado",
+};
+
+function levelLabel(level: string) {
+  return LEVEL_LABELS[normalize(level)] ?? level;
+}
+
+function nextLevelMessage(nextLevel: string | undefined, pointsToNextLevel: number) {
+  if (!nextLevel) return "Você já está no nível máximo.";
+  const label = levelLabel(nextLevel);
+  if (pointsToNextLevel <= 0) return `Falta pouco para o nível ${label}.`;
+  return pointsToNextLevel === 1
+    ? `Falta 1 ponto para o nível ${label}.`
+    : `Faltam ${pointsToNextLevel} pontos para o nível ${label}.`;
+}
+
+function rarityLabel(rarity: string) {
+  switch (normalize(rarity)) {
+    case "uncommon":
+      return "Incomum";
+    case "rare":
+    case "raro":
+      return "Raro";
+    case "epic":
+    case "epico":
+      return "Épico";
+    case "legendary":
+    case "lendario":
+      return "Lendário";
+    default:
+      return "Comum";
+  }
+}
+
+function recentRhythm(recentIndex: number, ready: boolean) {
+  const index = Math.max(0, Math.min(100, Math.round(recentIndex)));
+  if (!ready) {
+    return {
+      label: "Começando agora",
+      description: "O índice começa em 0 e passa a reagir conforme suas respostas e sessões recentes.",
+      index: 0,
+    };
+  }
+  if (index >= 80) {
+    return { label: "Em boa sequência", description: "Seu ritmo está forte agora. Vale aproveitar essa fase para manter o embalo.", index };
+  }
+  if (index >= 65) {
+    return { label: "Ganhando tração", description: "Seu momento está melhorando. Mais alguns bons blocos podem elevar esse índice.", index };
+  }
+  if (index >= 50) {
+    return { label: "Ritmo estável", description: "Seu estudo está equilibrado. Constância e boas respostas ajudam a subir esse índice.", index };
+  }
+  if (index >= 35) {
+    return { label: "Ritmo instável", description: "Seu desempenho recente oscila. Um pouco mais de constância tende a firmar o ritmo.", index };
+  }
+  return { label: "Hora de retomar", description: "Seu ritmo esfriou nos últimos dias. Uma nova sessão bem feita já ajuda a retomar.", index };
+}
+
+// ── Avatar ─────────────────────────────────────────────────────────────────────
+
+function AvatarImage({ seed, size = 84 }: { seed: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   const initial = (seed[0] ?? "?").toUpperCase();
 
-  if (failed) {
-    return (
-      <div
-        style={{ width: size, height: size, fontSize: size * 0.38 }}
-        className="flex items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-dim text-white font-bold"
-      >
-        {initial}
-      </div>
-    );
-  }
-
   return (
-    <img
-      src={avatarUrl(seed)}
-      alt="Avatar"
-      width={size}
-      height={size}
-      className="rounded-full bg-surface-high"
-      onError={() => setFailed(true)}
-    />
+    <span
+      style={{ width: size, height: size }}
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-border bg-surface-low"
+    >
+      {failed ? (
+        <span style={{ fontSize: size * 0.38 }} className="font-semibold text-foreground">
+          {initial}
+        </span>
+      ) : (
+        <img
+          src={`https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc`}
+          alt=""
+          width={size}
+          height={size}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </span>
   );
 }
+
+function CoinIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M14.5 9.5c-.4-.9-1.4-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2.1-.6-2.5-1.5M12 6.5V8M12 16v1.5" />
+    </svg>
+  );
+}
+
+// ── Screen ─────────────────────────────────────────────────────────────────────
 
 export function ProfileScreen() {
   const { data, loading, locked, error, equipping, equipAvatar } = useProfile();
   const router = useRouter();
   const [showStore, setShowStore] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
-    await signOut(auth);
-    router.replace("/login");
+    setLoggingOut(true);
+    try {
+      await signOut(auth);
+      router.replace("/login");
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-primary">
-        <Spinner size={36} />
-      </div>
-    );
-  }
+  if (loading) return <LoadingBlock label="Carregando perfil…" />;
 
   if (locked) return <LockedContent />;
 
   if (error || !data) {
-    return (
-      <div className="rounded-[16px] bg-red-50 px-6 py-4 text-sm text-red-600">
-        {error || "Erro ao carregar perfil."}
-      </div>
-    );
+    return <MessageBox type="error">{error || "Erro ao carregar perfil."}</MessageBox>;
   }
 
   const user = auth.currentUser;
+  const userName = user?.displayName?.trim() || "Usuário";
+  const seed = data.equippedAvatarSeed?.trim() || userName || "default";
 
   return (
-    <div className="grid gap-6">
-      <div>
-        <h1 className="text-2xl font-black text-foreground">Perfil</h1>
-      </div>
-
-      {/* Profile card */}
-      <div className="rounded-[20px] bg-surface p-6 shadow-[0_4px_24px_rgba(0,0,0,0.07)]">
-        <div className="flex items-center gap-5">
-          <div className="relative shrink-0">
-            <AvatarImage seed={data.equippedAvatarSeed || "default"} size={80} />
-            <button
-              onClick={() => setShowStore(true)}
-              title="Trocar avatar"
-              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-primary text-white shadow"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+    <div>
+      <Section>
+        <div className="flex items-center gap-[18px]">
+          <button
+            type="button"
+            onClick={() => setShowStore(true)}
+            aria-label="Trocar avatar"
+            title="Trocar avatar"
+            className="relative shrink-0 rounded-full outline-offset-4"
+          >
+            <AvatarImage key={seed} seed={seed} size={84} />
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-[30px] w-[30px] items-center justify-center rounded-full border-2 border-background bg-foreground text-background">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
               </svg>
-            </button>
-          </div>
+            </span>
+          </button>
 
           <div className="min-w-0">
-            <p className="truncate text-lg font-black text-foreground">
-              {user?.displayName ?? "Usuário"}
+            <h1 className="line-clamp-2 text-[28px] font-semibold leading-[1.1] tracking-[-0.01em] text-foreground sm:text-[34px]">
+              {userName}
+            </h1>
+            <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[16px] text-muted">
+              <span className="truncate">{levelLabel(data.level)}</span>
+              <span aria-hidden>·</span>
+              <CoinIcon />
+              <span className="whitespace-nowrap tabular-nums">{formatCoinsWithUnit(data.coinsBalance ?? 0)}</span>
             </p>
-            <p className="truncate text-sm text-muted">{user?.email}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary">
-                {data.level}
-              </span>
-              <span className="flex items-center gap-1 text-xs text-muted">
-                <span className="text-accent font-bold">⬡</span>
-                <span className="font-bold text-foreground">{(data.coinsBalance ?? 0).toFixed(1)}</span> coins
-              </span>
-            </div>
           </div>
         </div>
-      </div>
+      </Section>
 
-      {/* Stats */}
-      <StatsGrid data={data} />
+      <Section>
+        <ScoreBlock data={data} />
+      </Section>
 
-      {/* Avatar store modal */}
+      <Section>
+        <RhythmBlock data={data} />
+      </Section>
+
+      <Section>
+        <DisciplinesBlock data={data} />
+      </Section>
+
+      <Section>
+        <SectionTitle title="Conta" />
+        <div className="divide-y divide-border border-y border-border">
+          {user?.email && (
+            <div className="flex items-center justify-between gap-4 py-4">
+              <span className="text-[16px] font-semibold text-foreground">E-mail</span>
+              <span className="min-w-0 truncate text-[15px] text-muted">{user.email}</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="flex w-full items-center gap-4 py-4 text-left text-danger transition hover:opacity-80 disabled:opacity-45"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-border">
+              {loggingOut ? (
+                <Spinner size={18} />
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              )}
+            </span>
+            <span className="text-[16px] font-semibold">Sair da conta</span>
+          </button>
+        </div>
+      </Section>
+
       {showStore && (
         <AvatarStore
           data={data}
@@ -130,49 +266,107 @@ export function ProfileScreen() {
           onClose={() => setShowStore(false)}
         />
       )}
+    </div>
+  );
+}
 
-      {/* Account */}
-      <div className="rounded-[20px] bg-surface p-5 shadow-[0_2px_12px_rgba(0,0,0,0.06)]">
-        <p className="mb-3 text-sm font-bold text-foreground">Conta</p>
-        <button
-          onClick={handleLogout}
-          className="flex w-full items-center justify-between rounded-[12px] px-4 py-3 text-sm font-semibold text-muted transition hover:bg-surface-low hover:text-foreground"
-        >
-          Sair da conta
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-        </button>
+function ScoreBlock({ data }: { data: ProfileScoreData }) {
+  const score = (data.exactScore ?? 0) > 0 ? data.exactScore : data.score ?? 0;
+  const scoreLabel = Number.isInteger(score) ? score.toFixed(0) : score.toFixed(1).replace(".", ",");
+  const sessions = data.completedSessions ?? 0;
+  const questions = data.questionsAnswered ?? 0;
+  const coveragePercent = (data.questionBankTotal ?? 0) > 0
+    ? Math.round(((data.uniqueQuestionsAnswered ?? 0) / data.questionBankTotal) * 100)
+    : 0;
+  const streak = data.currentStreakDays ?? 0;
+
+  return (
+    <div>
+      <div className="flex items-baseline gap-2.5">
+        <span className="text-[56px] font-semibold leading-none tabular-nums text-foreground">{scoreLabel}</span>
+        <span className="text-[16px] text-muted">de 100 no score</span>
+      </div>
+      <ProgressBar value={score} tone="ink" className="mt-4" />
+      <p className="mt-3 text-[15px] font-semibold text-foreground">
+        {nextLevelMessage(data.nextLevel, data.pointsToNextLevel ?? 0)}
+      </p>
+      <p className="mt-1 text-[14px] leading-[1.4] text-muted">
+        O score junta questões, acerto, simulados e constância. {data.activeDaysLast30 ?? 0} de{" "}
+        {data.consistencyWindowDays ?? 30} dias ativos,{" "}
+        {sessions === 1 ? "1 simulado concluído" : `${sessions} simulados concluídos`}.
+      </p>
+
+      <div className="mt-7 grid gap-6">
+        <StatRow>
+          <Stat value={questions.toLocaleString("pt-BR")} label="questões" />
+          <Stat value={formatStudyTime(data.totalStudySeconds ?? 0)} label="de estudo" />
+          <Stat value={questions === 0 ? "–" : `${Math.round(data.accuracyPercent ?? 0)}%`} label="de acerto" />
+        </StatRow>
+        <StatRow>
+          <Stat value={`${coveragePercent}%`} label="do banco visto" />
+          <Stat value={sessions.toLocaleString("pt-BR")} label={sessions === 1 ? "sessão" : "sessões"} />
+          <Stat value={streak} label={streak === 1 ? "dia seguido" : "dias seguidos"} />
+        </StatRow>
       </div>
     </div>
   );
 }
 
-function StatsGrid({ data }: { data: ProfileScoreData }) {
-  const coveragePercent = (data.questionBankTotal ?? 0) > 0
-    ? Math.round(((data.uniqueQuestionsAnswered ?? 0) / data.questionBankTotal) * 100)
-    : 0;
-
-  const stats = [
-    { label: "Pontuação", value: (data.score ?? 0).toLocaleString("pt-BR") },
-    { label: "Questões", value: (data.questionsAnswered ?? 0).toLocaleString("pt-BR") },
-    { label: "Precisão", value: `${Math.round(data.accuracyPercent ?? 0)}%` },
-    { label: "Cobertura", value: `${coveragePercent}%` },
-    { label: "Sessões", value: (data.completedSessions ?? 0).toString() },
-    { label: "Sequência", value: `${data.currentStreakDays ?? 0}d 🔥` },
-  ];
+function RhythmBlock({ data }: { data: ProfileScoreData }) {
+  const rhythm = recentRhythm(data.recentIndex ?? 0, data.recentIndexReady ?? false);
 
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {stats.map((s) => (
-        <div key={s.label} className="rounded-[16px] bg-surface p-3 shadow-[0_2px_8px_rgba(0,0,0,0.05)] text-center">
-          <p className="text-[10px] text-muted">{s.label}</p>
-          <p className="mt-1 text-lg font-black text-foreground">{s.value}</p>
-        </div>
-      ))}
+    <div>
+      <SectionTitle title="Ritmo recente" />
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="text-[17px] font-semibold text-foreground">{rhythm.label}</span>
+        <span className="text-[15px] tabular-nums text-muted">{rhythm.index} de 100</span>
+      </div>
+      <ProgressBar value={rhythm.index} tone="ink" className="mt-3" />
+      <p className="mt-2.5 text-[15px] leading-[1.4] text-muted">{rhythm.description}</p>
     </div>
   );
 }
+
+const DISCIPLINES_COLLAPSED = 4;
+
+function DisciplinesBlock({ data }: { data: ProfileScoreData }) {
+  const [showAll, setShowAll] = useState(false);
+  const rows = data.questionsByDiscipline ?? [];
+  const hidden = showAll ? 0 : Math.max(0, rows.length - DISCIPLINES_COLLAPSED);
+  const visible = rows.slice(0, rows.length - hidden);
+
+  return (
+    <div>
+      <SectionTitle title="Questões por matéria" />
+      {rows.length === 0 ? (
+        <p className="py-2 text-[15px] text-muted">Nenhuma questão respondida ainda.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {visible.map((row) => (
+            <li key={row.discipline} className="flex items-center justify-between gap-4 py-3.5">
+              <span className="min-w-0 text-[16px] font-semibold text-foreground">{row.discipline}</span>
+              <span className={`text-[16px] font-semibold tabular-nums ${row.count === 0 ? "text-muted" : "text-foreground"}`}>
+                {row.count.toLocaleString("pt-BR")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > DISCIPLINES_COLLAPSED && (
+        <div className="mt-3 flex justify-center">
+          <TextAction onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Mostrar menos" : `Ver todas (${hidden} a mais)`}
+          </TextAction>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Avatar store (mirrors avatar_store_sheet.dart) ─────────────────────────────
+
+type StoreFilter = "all" | "owned" | "store";
 
 function AvatarStore({
   data,
@@ -182,54 +376,145 @@ function AvatarStore({
 }: {
   data: ProfileScoreData;
   equipping: string;
-  onEquip: (seed: string) => void;
+  onEquip: (seed: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<"owned" | "store">("owned");
-  const owned = (data.avatarStore ?? []).filter((a) => a.owned);
-  const store = (data.avatarStore ?? []).filter((a) => !a.owned);
+  // The controller only patches `equippedAvatarSeed` after equipping, so derive "equipped" from it.
+  const items = (data.avatarStore ?? []).map((item) => ({
+    ...item,
+    equipped: item.seed === data.equippedAvatarSeed,
+  }));
+  const [filter, setFilter] = useState<StoreFilter>("all");
+  const [selectedSeed, setSelectedSeed] = useState<string>(
+    () => items.find((item) => item.equipped)?.seed ?? items[0]?.seed ?? "",
+  );
+  const [failed, setFailed] = useState("");
+
+  const owned = items.filter((item) => item.owned);
+  const toBuy = items.filter((item) => !item.owned);
+  const shown = filter === "owned" ? owned : filter === "store" ? toBuy : items;
+  const selected = items.find((item) => item.seed === selectedSeed) ?? null;
+  const submitting = equipping !== "";
+
+  const canSubmit =
+    !!selected && !submitting && !selected.equipped && (selected.owned || selected.costCoins <= 0 || selected.affordable);
+
+  let actionLabel = "Escolha um avatar";
+  if (submitting) actionLabel = "Salvando…";
+  else if (selected) {
+    if (selected.equipped) actionLabel = "Em uso";
+    else if (selected.owned) actionLabel = "Usar este avatar";
+    else if (selected.costCoins <= 0) actionLabel = "Pegar grátis";
+    else if (selected.affordable) actionLabel = `Comprar por ${formatCoinsWithUnit(selected.costCoins)}`;
+    else actionLabel = "Moedas insuficientes";
+  }
+
+  async function submit() {
+    if (!selected || !canSubmit) return;
+    setFailed("");
+    try {
+      await onEquip(selected.seed);
+    } catch {
+      setFailed("Não deu para trocar o avatar agora. Tente de novo.");
+    }
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-      <div className="w-full max-w-lg rounded-[24px] bg-surface shadow-2xl">
-        <div className="flex items-center justify-between border-b border-border p-5">
-          <p className="font-bold text-foreground">Loja de Avatares</p>
-          <div className="flex items-center gap-1 rounded-full bg-surface-low px-3 py-1 text-sm">
-            <span className="font-bold text-accent">⬡</span>
-            <span className="font-bold">{(data.coinsBalance ?? 0).toFixed(1)}</span>
-          </div>
-          <button onClick={onClose} className="ml-3 text-muted hover:text-foreground">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Avatares"
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-[20px] border border-border bg-background sm:rounded-[20px]"
+      >
+        <div className="flex items-center gap-3 px-5 pt-5">
+          <h2 className="flex-1 text-[22px] font-semibold text-foreground">Avatares</h2>
+          <span className="flex items-center gap-1.5 text-[15px] font-semibold tabular-nums text-foreground">
+            <CoinIcon />
+            {formatCoinsWithUnit(data.coinsBalance ?? 0)}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar"
+            title="Fechar"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition hover:bg-surface-low"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
         </div>
 
-        <div className="flex gap-2 p-4">
-          <button onClick={() => setTab("owned")} className={`flex-1 rounded-[10px] py-2 text-sm font-bold transition ${tab === "owned" ? "bg-primary text-white" : "bg-surface-high text-muted"}`}>
-            Meus avatares ({owned.length})
-          </button>
-          <button onClick={() => setTab("store")} className={`flex-1 rounded-[10px] py-2 text-sm font-bold transition ${tab === "store" ? "bg-primary text-white" : "bg-surface-high text-muted"}`}>
-            Loja ({store.length})
-          </button>
+        {selected && <SelectedAvatar item={selected} />}
+
+        <div className="px-5 pb-3">
+          <ChoiceChips<StoreFilter>
+            ariaLabel="Filtrar avatares"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "Todos" },
+              { value: "owned", label: `Meus (${owned.length})` },
+              { value: "store", label: `Para comprar (${toBuy.length})` },
+            ]}
+          />
         </div>
 
-        <div className="grid max-h-72 grid-cols-4 gap-3 overflow-y-auto p-4 pt-0">
-          {(tab === "owned" ? owned : store).map((item) => (
-            <AvatarStoreItem
-              key={item.seed}
-              item={item}
-              equipping={equipping}
-              onEquip={onEquip}
-            />
-          ))}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          {shown.length === 0 ? (
+            <p className="p-6 text-center text-[15px] text-muted">Nenhum avatar com esses filtros.</p>
+          ) : (
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+              {shown.map((item) => (
+                <AvatarStoreItem
+                  key={item.seed}
+                  item={item}
+                  selected={item.seed === selectedSeed}
+                  equipping={equipping === item.seed}
+                  onSelect={() => setSelectedSeed(item.seed)}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="border-t border-border p-4">
-          <button onClick={onClose} className="w-full rounded-[12px] bg-surface-high py-2.5 text-sm font-bold text-muted">
-            Fechar
-          </button>
+        <div className="grid gap-3 border-t border-border p-4">
+          {failed && <MessageBox type="error">{failed}</MessageBox>}
+          <Button block onClick={submit} disabled={!canSubmit} loading={submitting}>
+            {actionLabel}
+          </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function SelectedAvatar({ item }: { item: ProfileAvatarStoreItem }) {
+  const status = item.equipped
+    ? "É o seu avatar atual."
+    : item.owned
+      ? "Já é seu. Toque em \"Usar este avatar\"."
+      : item.costCoins <= 0
+        ? "Grátis."
+        : item.affordable
+          ? `Custa ${formatCoinsWithUnit(item.costCoins)}.`
+          : `Custa ${formatCoinsWithUnit(item.costCoins)}. Junte mais moedas respondendo questões.`;
+
+  return (
+    <div className="flex items-center gap-4 px-5 pb-4 pt-2">
+      <AvatarImage key={item.seed} seed={item.seed} size={72} />
+      <div className="min-w-0">
+        <p className="truncate text-[17px] font-semibold text-foreground">{item.title}</p>
+        <p className="text-[14px] text-muted">
+          {[item.theme, rarityLabel(item.rarity)].filter(Boolean).join(" · ")}
+        </p>
+        <p className="mt-1.5 text-[14px] leading-[1.35] text-foreground">{status}</p>
       </div>
     </div>
   );
@@ -237,41 +522,48 @@ function AvatarStore({
 
 function AvatarStoreItem({
   item,
+  selected,
   equipping,
-  onEquip,
+  onSelect,
 }: {
   item: ProfileAvatarStoreItem;
-  equipping: string;
-  onEquip: (seed: string) => void;
+  selected: boolean;
+  equipping: boolean;
+  onSelect: () => void;
 }) {
-  const rarityClass = RARITY_COLORS[item.rarity] ?? RARITY_COLORS.common;
-  const isEquipping = equipping === item.seed;
+  const caption = item.equipped
+    ? "Em uso"
+    : item.owned
+      ? "Seu"
+      : item.costCoins <= 0
+        ? "Grátis"
+        : formatCoinsWithUnit(item.costCoins);
 
   return (
     <button
-      onClick={() => onEquip(item.seed)}
-      disabled={isEquipping || (!item.owned && !item.affordable)}
-      className={`flex flex-col items-center gap-1 rounded-[12px] border-2 p-2 transition ${
-        item.equipped
-          ? "border-primary bg-primary/10"
-          : rarityClass
-      } disabled:opacity-50`}
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`flex flex-col items-center rounded-[14px] px-2 pb-2.5 pt-3 transition hover:bg-surface-low ${
+        selected || item.equipped
+          ? "border-2 border-foreground"
+          : "border-[1.5px] border-border"
+      } ${!item.owned && !item.affordable && item.costCoins > 0 ? "opacity-60" : ""}`}
     >
-      {isEquipping ? (
-        <div className="flex h-12 w-12 items-center justify-center text-primary">
+      {equipping ? (
+        <span className="flex h-14 w-14 items-center justify-center text-foreground">
           <Spinner size={20} />
-        </div>
+        </span>
       ) : (
-        <AvatarImage seed={item.seed} size={48} />
+        <AvatarImage seed={item.seed} size={56} />
       )}
-      <p className="w-full truncate text-center text-[9px] font-semibold text-muted">
-        {item.title}
-      </p>
-      {!item.owned && (
-        <p className="text-[9px] font-bold text-accent">⬡ {item.costCoins.toFixed(1)}</p>
-      )}
-      {item.equipped && (
-        <span className="text-[9px] font-bold text-primary">Em uso</span>
+      <span className="mt-2 w-full truncate text-center text-[13px] font-semibold text-foreground">{item.title}</span>
+      {item.equipped ? (
+        <span className="mt-1 rounded-[6px] bg-highlight px-1.5 py-0.5 text-[11px] font-semibold text-on-highlight">
+          {caption}
+        </span>
+      ) : (
+        <span className="mt-1 text-[12px] tabular-nums text-muted">{caption}</span>
       )}
     </button>
   );

@@ -1,344 +1,283 @@
 "use client";
 
 import { useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useStudyPlan } from "@/src/modules/study-plan/controller/use-study-plan";
-import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
+import {
+  Button,
+  ChoiceChips,
+  LoadingBlock,
+  MessageBox,
+  PageTitle,
+  ProgressBar,
+  StatRow,
+  TextAction,
+} from "@/src/shared/view/components/cognix-ui";
 import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
 
-const FOCUS_MODES = [
-  { value: "constancia", label: "Constância", desc: "Estudo regular e consistente" },
-  { value: "intensidade", label: "Intensidade", desc: "Sessões intensas e focadas" },
-  { value: "revisao", label: "Revisão", desc: "Reforçar conteúdo já visto" },
-];
+// Same choices as the app (lib/pages/study_plan/widgets/study_plan_inputs.dart);
+// all inside the API's accepted ranges (days 1–7, minutes 15–240, questions 10–400).
+const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+const MINUTES_OPTIONS = [30, 45, 60, 90, 120, 150];
+const QUESTION_OPTIONS = [20, 40, 60, 80, 120, 160];
 
 const PERIODS = [
+  { value: "flexivel", label: "Flexível" },
   { value: "manha", label: "Manhã" },
   { value: "tarde", label: "Tarde" },
   { value: "noite", label: "Noite" },
-  { value: "flexivel", label: "Flexível" },
 ];
+
+// Focus modes accepted by the API (constancia | revisao | desempenho).
+const FOCUS_MODES = [
+  { value: "constancia", label: "Constância", desc: "Conta mais os dias em que você estudou." },
+  { value: "revisao", label: "Revisão", desc: "Conta mais o tempo de estudo acumulado." },
+  { value: "desempenho", label: "Desempenho", desc: "Conta mais a quantidade de questões resolvidas." },
+];
+
+/** Keeps a previously saved value selectable even when it is not one of the app's presets. */
+function withCurrent(options: number[], current: number) {
+  const values = options.includes(current) ? options : [...options, current].sort((a, b) => a - b);
+  return values.map((value) => ({ value, label: String(value) }));
+}
+
+function savedStatus(updatedAt?: string) {
+  if (!updatedAt) return "Ainda não salvo.";
+  const date = new Date(updatedAt);
+  if (Number.isNaN(date.getTime())) return "Ainda não salvo.";
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `Salvo em ${day}/${month}.`;
+}
 
 export function StudyPlanScreen() {
   const { data, loading, saving, locked, error, save } = useStudyPlan();
-  const [editing, setEditing] = useState(false);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20 text-primary">
-        <Spinner size={36} />
-      </div>
-    );
-  }
+  if (loading) return <LoadingBlock label="Carregando plano…" />;
 
   if (locked) return <LockedContent />;
 
-  if (error && !data) {
+  if (!data) {
     return (
-      <div className="rounded-[16px] bg-red-50 px-6 py-4 text-sm text-red-600">
-        {error}
+      <div>
+        <PageTitle title="Plano da semana" />
+        <MessageBox type="error">{error || "Não foi possível carregar o plano."}</MessageBox>
       </div>
     );
   }
 
   return (
-    <div className="grid gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-foreground">Plano de Estudos</h1>
-          <p className="mt-1 text-sm text-muted">Acompanhe e configure sua rotina semanal.</p>
-        </div>
-        {data && (
-          <button
-            onClick={() => setEditing((v) => !v)}
-            className="shrink-0 rounded-[12px] border border-border px-4 py-2 text-sm font-bold text-muted transition hover:bg-surface-low hover:text-foreground"
-          >
-            {editing ? "Cancelar" : "Editar"}
-          </button>
-        )}
-      </div>
+    <div>
+      <PageTitle
+        title="Plano da semana"
+        subtitle={data.configured ? savedStatus(data.updatedAt) : "Ainda não salvo."}
+      />
 
-      {data && !data.configured && !editing && (
-        <div className="rounded-[20px] bg-primary/5 border border-primary/20 p-6 text-center">
-          <p className="text-base font-bold text-foreground">Configure seu plano</p>
-          <p className="mt-1 text-sm text-muted">
-            Defina sua meta de estudos semanal para acompanhar o progresso.
-          </p>
-          <button
-            onClick={() => setEditing(true)}
-            className="mt-4 rounded-[12px] bg-primary px-6 py-2.5 text-sm font-bold text-white"
-          >
-            Configurar agora
-          </button>
-        </div>
+      {data.configured ? (
+        <WeeklySummary data={data} />
+      ) : (
+        <MessageBox type="info">
+          Defina sua meta de estudos semanal para acompanhar o progresso.
+        </MessageBox>
       )}
 
-      {data && data.configured && !editing && (
-        <>
-          <WeeklyProgress data={data} />
-          <GoalCards data={data} />
-        </>
-      )}
-
-      {editing && (
-        <EditForm
-          data={data}
-          saving={saving}
-          onSave={async (payload) => {
-            await save(payload);
-            setEditing(false);
-          }}
-          onCancel={() => setEditing(false)}
-        />
-      )}
+      <PlanForm key={data.updatedAt ?? "new"} data={data} saving={saving} error={error} onSave={save} />
     </div>
   );
 }
 
-function WeeklyProgress({ data }: { data: StudyPlanData }) {
-  const progressItems = [
-    {
-      label: "Dias ativos",
-      current: data.activeDaysThisWeek,
-      goal: data.activeDaysGoal,
-      percent: data.activeDaysPercent,
-      unit: "dias",
-      color: "from-primary to-primary-dim",
-    },
-    {
-      label: "Minutos estudados",
-      current: data.completedMinutesThisWeek,
-      goal: data.weeklyMinutesTarget,
-      percent: data.minutesPercent,
-      unit: "min",
-      color: "from-secondary to-secondary",
-    },
-    {
-      label: "Questões respondidas",
-      current: data.answeredQuestionsThisWeek,
-      goal: data.weeklyQuestionsGoal,
-      percent: data.questionsPercent,
-      unit: "questões",
-      color: "from-accent to-accent",
-    },
-  ];
-
+/** Weekly completion, lime goal bar and the three tracked numbers (app's _StudyPlanSummary). */
+function WeeklySummary({ data }: { data: StudyPlanData }) {
+  const percent = Math.max(0, Math.min(100, Math.round(data.weeklyCompletionPercent)));
   return (
-    <div className="rounded-[20px] bg-surface p-6 shadow-[0_4px_24px_rgba(0,0,0,0.07)]">
-      <div className="mb-5 flex items-center justify-between">
-        <p className="font-bold text-foreground">Esta semana</p>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-          data.weeklyCompletionPercent >= 100
-            ? "bg-green-100 text-green-700"
-            : data.weeklyCompletionPercent >= 50
-            ? "bg-amber-100 text-amber-700"
-            : "bg-surface-high text-muted"
-        }`}>
-          {Math.min(data.weeklyCompletionPercent, 100)}% concluído
-        </span>
-      </div>
-
-      <div className="grid gap-4">
-        {progressItems.map((item) => (
-          <div key={item.label}>
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">{item.label}</span>
-              <span className="text-muted">
-                {item.current} / {item.goal} {item.unit}
-              </span>
-            </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-surface-high">
-              <div
-                className={`h-full rounded-full bg-gradient-to-r ${item.color} transition-all duration-700`}
-                style={{ width: `${Math.min(item.percent, 100)}%` }}
-              />
-            </div>
-          </div>
-        ))}
+    <div>
+      <p className="flex flex-wrap items-baseline gap-x-2.5">
+        <span className="text-[48px] font-bold leading-none tabular-nums text-foreground">{percent}%</span>
+        <span className="text-[15px] text-muted">da meta desta semana</span>
+      </p>
+      <ProgressBar value={percent} className="mt-3.5" />
+      <div className="mt-5">
+        <StatRow>
+          <GoalStat done={data.activeDaysThisWeek} goal={data.activeDaysGoal} label="dias ativos" />
+          <GoalStat done={data.completedMinutesThisWeek} goal={data.weeklyMinutesTarget} label="minutos" />
+          <GoalStat done={data.answeredQuestionsThisWeek} goal={data.weeklyQuestionsGoal} label="questões" />
+        </StatRow>
       </div>
     </div>
   );
 }
 
-function GoalCards({ data }: { data: StudyPlanData }) {
-  const focusMode = FOCUS_MODES.find((f) => f.value === data.focusMode);
-  const period = PERIODS.find((p) => p.value === data.preferredPeriod);
-
-  const cards = [
-    { label: "Dias por semana", value: `${data.studyDaysPerWeek} dias` },
-    { label: "Por dia", value: `${data.minutesPerDay} min` },
-    { label: "Meta de questões", value: `${data.weeklyQuestionsGoal}/semana` },
-    { label: "Período preferido", value: period?.label ?? data.preferredPeriod },
-  ];
-
+function GoalStat({ done, goal, label }: { done: number; goal: number; label: string }) {
   return (
-    <div className="grid gap-4">
-      <div className="grid grid-cols-2 gap-3">
-        {cards.map((c) => (
-          <div key={c.label} className="rounded-[16px] bg-surface p-4 shadow-[0_2px_8px_rgba(0,0,0,0.05)]">
-            <p className="text-xs text-muted">{c.label}</p>
-            <p className="mt-1 text-lg font-black text-foreground">{c.value}</p>
-          </div>
-        ))}
-      </div>
-
-      {focusMode && (
-        <div className="rounded-[16px] bg-primary/5 border border-primary/15 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Foco</p>
-          <p className="mt-1 text-sm font-bold text-foreground">{focusMode.label}</p>
-          <p className="text-xs text-muted">{focusMode.desc}</p>
-        </div>
-      )}
+    <div className="min-w-0">
+      <p className="tabular-nums">
+        <span className="text-[22px] font-bold text-foreground">{done}</span>
+        <span className="text-[15px] text-muted"> de {goal}</span>
+      </p>
+      <p className="mt-0.5 text-[13px] text-muted">{label}</p>
     </div>
   );
 }
 
-function EditForm({
+function PlanForm({
   data,
   saving,
+  error,
   onSave,
-  onCancel,
 }: {
-  data: StudyPlanData | null;
+  data: StudyPlanData;
   saving: boolean;
-  onSave: (payload: Partial<StudyPlanData>) => void;
-  onCancel: () => void;
+  error: string;
+  onSave: (payload: Partial<StudyPlanData>) => Promise<void>;
 }) {
-  const [days, setDays] = useState(data?.studyDaysPerWeek ?? 5);
-  const [minutes, setMinutes] = useState(data?.minutesPerDay ?? 60);
-  const [questions, setQuestions] = useState(data?.weeklyQuestionsGoal ?? 80);
-  const [focusMode, setFocusMode] = useState(data?.focusMode ?? "constancia");
-  const [period, setPeriod] = useState(data?.preferredPeriod ?? "flexivel");
+  const [days, setDays] = useState(data.studyDaysPerWeek);
+  const [minutes, setMinutes] = useState(data.minutesPerDay);
+  const [questions, setQuestions] = useState(data.weeklyQuestionsGoal);
+  const [focusMode, setFocusMode] = useState(data.focusMode);
+  const [period, setPeriod] = useState(data.preferredPeriod);
 
-  function handleSubmit(e: React.FormEvent) {
+  const dirty =
+    days !== data.studyDaysPerWeek ||
+    minutes !== data.minutesPerDay ||
+    questions !== data.weeklyQuestionsGoal ||
+    focusMode !== data.focusMode ||
+    period !== data.preferredPeriod;
+
+  function reset() {
+    setDays(data.studyDaysPerWeek);
+    setMinutes(data.minutesPerDay);
+    setQuestions(data.weeklyQuestionsGoal);
+    setFocusMode(data.focusMode);
+    setPeriod(data.preferredPeriod);
+  }
+
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    onSave({
+    void onSave({
       studyDaysPerWeek: days,
       minutesPerDay: minutes,
       weeklyQuestionsGoal: questions,
       focusMode,
       preferredPeriod: period,
+      priorityDisciplines: data.priorityDisciplines,
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-5 rounded-[20px] bg-surface p-6 shadow-[0_4px_24px_rgba(0,0,0,0.07)]">
-      <p className="font-bold text-foreground">Configurar plano</p>
+    <form onSubmit={handleSubmit} className="mt-7 border-t border-border pt-7">
+      <div className="grid gap-7">
+        <Question title="Quantos dias por semana?">
+          <ChoiceChips
+            ariaLabel="Dias por semana"
+            equalWidth
+            options={withCurrent(DAY_OPTIONS, data.studyDaysPerWeek)}
+            value={days}
+            onChange={setDays}
+          />
+        </Question>
 
-      <label className="grid gap-1.5">
-        <span className="text-xs font-semibold text-muted">Dias de estudo por semana</span>
-        <div className="flex items-center gap-3">
-          {[3, 4, 5, 6, 7].map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setDays(d)}
-              className={`h-9 w-9 rounded-[10px] text-sm font-bold transition ${days === d ? "bg-primary text-white" : "bg-surface-high text-muted hover:bg-surface-low"}`}
-            >
-              {d}
-            </button>
-          ))}
-        </div>
-      </label>
+        <Question title="Quanto tempo por dia?" hint="Em minutos, nos dias em que você estudar.">
+          <ChoiceChips
+            ariaLabel="Minutos por dia"
+            equalWidth
+            options={withCurrent(MINUTES_OPTIONS, data.minutesPerDay)}
+            value={minutes}
+            onChange={setMinutes}
+          />
+        </Question>
 
-      <label className="grid gap-1.5">
-        <span className="text-xs font-semibold text-muted">
-          Minutos por dia: <span className="text-foreground font-bold">{minutes} min</span>
-        </span>
-        <input
-          type="range"
-          min={15}
-          max={180}
-          step={15}
-          value={minutes}
-          onChange={(e) => setMinutes(Number(e.target.value))}
-          className="w-full accent-primary"
-        />
-        <div className="flex justify-between text-[10px] text-muted">
-          <span>15 min</span><span>180 min</span>
-        </div>
-      </label>
+        <Question title="Melhor horário">
+          <ChoiceChips ariaLabel="Melhor horário" equalWidth options={PERIODS} value={period} onChange={setPeriod} />
+        </Question>
+      </div>
 
-      <label className="grid gap-1.5">
-        <span className="text-xs font-semibold text-muted">
-          Meta de questões por semana: <span className="text-foreground font-bold">{questions}</span>
-        </span>
-        <input
-          type="range"
-          min={20}
-          max={200}
-          step={10}
-          value={questions}
-          onChange={(e) => setQuestions(Number(e.target.value))}
-          className="w-full accent-primary"
-        />
-        <div className="flex justify-between text-[10px] text-muted">
-          <span>20</span><span>200</span>
-        </div>
-      </label>
+      <div className="mt-7 grid gap-7 border-t border-border pt-7">
+        <Question title="Meta de questões na semana">
+          <ChoiceChips
+            ariaLabel="Meta de questões na semana"
+            equalWidth
+            options={withCurrent(QUESTION_OPTIONS, data.weeklyQuestionsGoal)}
+            value={questions}
+            onChange={setQuestions}
+          />
+        </Question>
 
-      <label className="grid gap-1.5">
-        <span className="text-xs font-semibold text-muted">Modo de foco</span>
-        <div className="grid gap-2">
-          {FOCUS_MODES.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => setFocusMode(f.value)}
-              className={`flex items-center justify-between rounded-[12px] border px-4 py-3 text-left transition ${
-                focusMode === f.value
-                  ? "border-primary bg-primary/10"
-                  : "border-border hover:bg-surface-low"
-              }`}
-            >
-              <div>
-                <p className="text-sm font-bold text-foreground">{f.label}</p>
-                <p className="text-xs text-muted">{f.desc}</p>
-              </div>
-              {focusMode === f.value && (
-                <svg className="text-primary" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              )}
-            </button>
-          ))}
-        </div>
-      </label>
+        <Question title="O que pesa mais no seu progresso?">
+          <div role="radiogroup" aria-label="Foco do plano" className="divide-y divide-border">
+            {FOCUS_MODES.map((f) => (
+              <FocusRow
+                key={f.value}
+                title={f.label}
+                description={f.desc}
+                selected={focusMode === f.value}
+                onSelect={() => setFocusMode(f.value)}
+              />
+            ))}
+          </div>
+        </Question>
+      </div>
 
-      <label className="grid gap-1.5">
-        <span className="text-xs font-semibold text-muted">Período preferido</span>
-        <div className="flex flex-wrap gap-2">
-          {PERIODS.map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              onClick={() => setPeriod(p.value)}
-              className={`rounded-[10px] px-4 py-2 text-sm font-bold transition ${
-                period === p.value ? "bg-primary text-white" : "bg-surface-high text-muted hover:bg-surface-low"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </label>
-
-      <div className="flex gap-3 pt-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="flex-1 rounded-[12px] border border-border py-3 text-sm font-bold text-muted"
-        >
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex-1 rounded-[12px] bg-gradient-to-br from-primary to-primary-dim py-3 text-sm font-bold text-white disabled:opacity-60"
-        >
-          {saving ? "Salvando…" : "Salvar plano"}
-        </button>
+      <div className="mt-7 grid gap-3 border-t border-border pt-6">
+        {error && <MessageBox type="error">{error}</MessageBox>}
+        <Button type="submit" block loading={saving}>
+          Salvar plano
+        </Button>
+        {dirty && !saving && (
+          <TextAction onClick={reset} className="justify-self-center">
+            Desfazer alterações
+          </TextAction>
+        )}
       </div>
     </form>
+  );
+}
+
+function Question({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div>
+      <h2 className="text-[20px] font-semibold text-foreground">{title}</h2>
+      {hint && <p className="mt-1 text-[14px] text-muted">{hint}</p>}
+      <div className="mt-3.5">{children}</div>
+    </div>
+  );
+}
+
+/** Radio-style row: the marker is an answer-sheet oval, filled when chosen (StudyPlanFocusRow). */
+function FocusRow({
+  title,
+  description,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  description: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className="flex w-full items-center gap-4 py-3.5 text-left transition hover:bg-surface-low"
+    >
+      <span
+        className={`flex h-5 w-7 shrink-0 items-center justify-center rounded-[50%] border-[1.5px] border-foreground ${
+          selected ? "bg-foreground text-background" : "bg-transparent"
+        }`}
+      >
+        {selected && (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[17px] font-semibold text-foreground">{title}</span>
+        <span className="mt-0.5 block text-[14px] text-muted">{description}</span>
+      </span>
+    </button>
   );
 }

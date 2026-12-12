@@ -1,53 +1,63 @@
 "use client";
 
-import Link from "next/link";
-import { useSignUp } from "@/src/modules/auth/controller/use-sign-up";
+import { useSignUp, type SignUpStep } from "@/src/modules/auth/controller/use-sign-up";
 import { AUTH_ROUTES } from "@/src/modules/auth/model/auth-routes";
-import { AuthInput } from "@/src/modules/auth/view/components/auth-input";
+import { AuthHeader, InlinePrompt, OrDivider } from "@/src/modules/auth/view/components/auth-parts";
 import { GoogleButton } from "@/src/modules/auth/view/components/google-button";
 import { PasswordInput } from "@/src/modules/auth/view/components/password-input";
+import { Button, MessageBox, TextField } from "@/src/shared/view/components/cognix-ui";
+
+const STEP_LABELS = ["Seus dados", "Senha"] as const;
 
 export function CadastroScreen() {
   const ctrl = useSignUp();
 
   return (
-    <div className="w-full max-w-[420px]">
-      <div className="rounded-[20px] bg-surface p-8 shadow-[0_8px_40px_rgba(92,99,230,0.10)]">
-        <div className="mb-7 text-center">
-          <span className="text-[2rem] font-black tracking-tight text-primary">Cognix</span>
-          <p className="mt-1 text-sm text-muted">Crie sua conta grátis</p>
-        </div>
+    <>
+      <AuthHeader title="Criar conta" subtitle="Seu progresso fica salvo na sua conta." />
 
-        <form onSubmit={ctrl.handleSubmit} className="grid gap-3">
-          <AuthInput
+      <StepProgress step={ctrl.step} />
+
+      {ctrl.step === 0 ? (
+        <form onSubmit={ctrl.goToPasswordStep} className="grid gap-[18px]" noValidate>
+          <TextField
+            label="Nome"
             type="text"
-            placeholder="Nome completo"
+            placeholder="Seu nome completo"
             value={ctrl.name}
             onChange={(e) => ctrl.setName(e.target.value)}
-            required
             autoComplete="name"
+            required
           />
-
-          <AuthInput
+          <TextField
+            label="E-mail"
             type="email"
-            placeholder="E-mail"
+            placeholder="seu@email.com"
             value={ctrl.email}
             onChange={(e) => ctrl.setEmail(e.target.value)}
-            required
             autoComplete="email"
+            required
           />
 
+          {ctrl.error && <MessageBox type="error">{ctrl.error}</MessageBox>}
+
+          <Button type="submit" block className="mt-2">
+            Continuar
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={ctrl.handleSubmit} className="grid gap-[18px]" noValidate>
           <PasswordInput
-            placeholder="Senha"
+            label="Senha"
             value={ctrl.password}
             onChange={(e) => ctrl.setPassword(e.target.value)}
             autoComplete="new-password"
             visible={ctrl.showPassword}
             onToggle={ctrl.togglePasswordVisibility}
+            autoFocus
           />
-
           <PasswordInput
-            placeholder="Confirmar senha"
+            label="Confirmar senha"
             value={ctrl.confirm}
             onChange={(e) => ctrl.setConfirm(e.target.value)}
             autoComplete="new-password"
@@ -55,35 +65,44 @@ export function CadastroScreen() {
             onToggle={ctrl.toggleConfirmVisibility}
           />
 
-          {ctrl.error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
-              {ctrl.error}
-            </p>
-          )}
+          {ctrl.error && <MessageBox type="error">{ctrl.error}</MessageBox>}
 
-          <button
-            type="submit"
-            disabled={ctrl.loading}
-            className="mt-1 w-full rounded-[14px] bg-gradient-to-br from-primary to-primary-dim py-3 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(92,99,230,0.22)] transition hover:-translate-y-px hover:shadow-[0_12px_28px_rgba(92,99,230,0.28)] disabled:opacity-60"
-          >
-            {ctrl.loading ? "Criando conta…" : "Criar conta"}
-          </button>
+          <div className="mt-2 grid grid-cols-[auto_1fr] gap-3">
+            <Button variant="outline" onClick={ctrl.backToIdentityStep} disabled={ctrl.loading}>
+              Voltar
+            </Button>
+            <Button type="submit" loading={ctrl.loading}>
+              Criar conta
+            </Button>
+          </div>
         </form>
+      )}
 
-        <div className="my-5 flex items-center gap-3 before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-          <span className="text-[0.68rem] font-bold uppercase tracking-widest text-muted">
-            ou continue com
-          </span>
-        </div>
+      <OrDivider />
 
-        <GoogleButton onClick={ctrl.handleGoogle} disabled={ctrl.loading} />
+      <GoogleButton onClick={ctrl.handleGoogle} disabled={ctrl.loading} />
 
-        <p className="mt-5 text-center text-sm text-muted">
-          Já tem conta?{" "}
-          <Link href={AUTH_ROUTES.login} className="font-bold text-primary">
-            Entrar
-          </Link>
-        </p>
+      <InlinePrompt prefix="Já tem conta?" href={AUTH_ROUTES.login}>
+        Entrar
+      </InlinePrompt>
+    </>
+  );
+}
+
+/** "Etapa 1 de 2 · Seus dados" over two ink/hairline bars, as in the app. */
+function StepProgress({ step }: { step: SignUpStep }) {
+  return (
+    <div className="mb-6">
+      <p className="text-[14px] font-semibold text-muted">
+        Etapa {step + 1} de 2 · {STEP_LABELS[step]}
+      </p>
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+        {STEP_LABELS.map((label, i) => (
+          <span
+            key={label}
+            className={`h-1 rounded-sm transition-colors duration-200 ${i <= step ? "bg-foreground" : "bg-surface-high"}`}
+          />
+        ))}
       </div>
     </div>
   );

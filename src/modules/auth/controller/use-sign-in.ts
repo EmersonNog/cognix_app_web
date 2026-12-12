@@ -17,7 +17,26 @@ const EMAIL_REGEX = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 
 export type SignInMode = "login" | "reset";
 
-export function useSignIn() {
+/** State and actions the login screen renders (login and password-reset modes). */
+export interface SignInController {
+  mode: SignInMode;
+  email: string;
+  setEmail: (email: string) => void;
+  password: string;
+  setPassword: (password: string) => void;
+  showPassword: boolean;
+  togglePasswordVisibility: () => void;
+  error: string;
+  success: string;
+  loading: boolean;
+  handleLogin: (e: React.FormEvent) => Promise<void>;
+  handleReset: (e: React.FormEvent) => Promise<void>;
+  handleGoogle: () => Promise<void>;
+  enterResetMode: () => void;
+  backToLogin: () => void;
+}
+
+export function useSignIn(): SignInController {
   const router = useRouter();
   const [mode, setMode] = useState<SignInMode>("login");
   const [email, setEmail] = useState("");
@@ -119,5 +138,5 @@ export function useSignIn() {
     handleGoogle,
     enterResetMode,
     backToLogin,
-  } as const;
+  };
 }
