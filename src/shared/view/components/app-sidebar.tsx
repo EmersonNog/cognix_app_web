@@ -6,6 +6,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "@/src/lib/firebase";
 import { type User } from "firebase/auth";
 import { useTheme } from "@/src/shared/view/providers/theme-provider";
+import { useIsAdmin } from "@/src/modules/admin/controller/use-is-admin";
 
 const NAV_ITEMS = [
   {
@@ -63,6 +64,18 @@ const NAV_ITEMS = [
   },
 ];
 
+/** Only for ADMIN_EMAILS accounts (the API decides; see useIsAdmin). */
+const ADMIN_NAV_ITEM = {
+  href: "/admin/acessos",
+  label: "Testadores",
+  icon: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <polyline points="9 12 11 14 15 10" />
+    </svg>
+  ),
+};
+
 function AvatarCircle({ user }: { user: User }) {
   const initials = (user.displayName ?? user.email ?? "?")
     .split(" ")
@@ -80,6 +93,8 @@ export function AppSidebar({ user }: { user: User }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggle } = useTheme();
+  const isAdmin = useIsAdmin();
+  const navItems = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS;
 
   async function handleLogout() {
     await signOut(auth);
@@ -95,7 +110,7 @@ export function AppSidebar({ user }: { user: User }) {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link
@@ -163,7 +178,7 @@ export function AppSidebar({ user }: { user: User }) {
 
       {/* Mobile bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-surface md:hidden">
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link

@@ -6,7 +6,9 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string | null,
-    message: string
+    message: string,
+    /** Message the API wrote for people (`detail.message`), if any. */
+    public readonly userMessage: string | null = null
   ) {
     super(message);
     this.name = "ApiError";
@@ -33,18 +35,20 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     let code: string | null = null;
+    let userMessage: string | null = null;
     try {
-      const body = await res.json() as { code?: string; detail?: { code?: string } | string };
+      const body = await res.json() as { code?: string; detail?: { code?: string; message?: string } | string };
       // FastAPI wraps error details in `detail`
       if (typeof body.detail === "object" && body.detail !== null) {
         code = body.detail.code ?? null;
+        userMessage = body.detail.message ?? null;
       } else {
         code = body.code ?? null;
       }
     } catch {
       // non-JSON error body
     }
-    throw new ApiError(res.status, code, `HTTP ${res.status}: ${path}`);
+    throw new ApiError(res.status, code, `HTTP ${res.status}: ${path}`, userMessage);
   }
 
   return res.json() as Promise<T>;
