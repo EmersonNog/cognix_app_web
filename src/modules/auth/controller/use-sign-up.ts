@@ -2,16 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  createUserWithEmailAndPassword,
-  signInWithPopup,
-  updateProfile,
-} from "firebase/auth";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth } from "@/src/lib/firebase";
 import { syncUser } from "@/src/modules/auth/model/auth-api";
-import { authErrorMessage } from "@/src/modules/auth/model/auth-errors";
-import { googleProvider } from "@/src/modules/auth/model/auth-providers";
+import { authErrorCode, authErrorMessage } from "@/src/modules/auth/model/auth-errors";
+import type { SocialProvider } from "@/src/modules/auth/model/auth-providers";
 import { AUTH_ROUTES } from "@/src/modules/auth/model/auth-routes";
+import { isPopupDismissed, socialSignIn } from "@/src/modules/auth/model/social-sign-in";
 
 const EMAIL_REGEX = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 
@@ -74,28 +71,21 @@ export function useSignUp() {
       await syncUser(await cred.user.getIdToken(true));
       router.push(AUTH_ROUTES.dashboard);
     } catch (err: unknown) {
-      setError(authErrorMessage((err as { code?: string }).code ?? ""));
+      setError(authErrorMessage(authErrorCode(err)));
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleGoogle() {
+  async function handleSocial(provider: SocialProvider) {
     setError("");
     setLoading(true);
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      if (!cred.user.displayName) {
-        const fallback = cred.user.email?.split("@")[0] ?? "Usuário";
-        await updateProfile(cred.user, { displayName: fallback });
-      }
-      await syncUser(await cred.user.getIdToken(true));
+      await socialSignIn(provider);
       router.push(AUTH_ROUTES.dashboard);
     } catch (err: unknown) {
-      const code = (err as { code?: string }).code ?? "";
-      if (!code.includes("popup-closed-by-user")) {
-        setError(authErrorMessage(code));
-      }
+      const code = authErrorCode(err);
+      if (!isPopupDismissed(code)) setError(authErrorMessage(code));
     } finally {
       setLoading(false);
     }
@@ -120,6 +110,6 @@ export function useSignUp() {
     error,
     loading,
     handleSubmit,
-    handleGoogle,
+    handleSocial,
   } as const;
 }

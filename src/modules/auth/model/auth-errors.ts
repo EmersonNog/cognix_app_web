@@ -1,3 +1,5 @@
+import { FirebaseError } from "firebase/app";
+
 const MESSAGES: Record<string, string> = {
   // Firebase's e-mail enumeration protection answers every bad login with
   // invalid-credential, so the message can't say which of the two is wrong.
@@ -19,6 +21,11 @@ const MESSAGES: Record<string, string> = {
     "Este e-mail já entra de outro jeito (e-mail e senha ou Apple). Use a mesma forma do app.",
   "unauthorized-domain": "Login com Google indisponível neste endereço.",
 };
+
+/** Firebase Auth error code ("auth/…") of a thrown value, or "" for anything else. */
+export function authErrorCode(err: unknown): string {
+  return err instanceof FirebaseError ? err.code : "";
+}
 
 export function authErrorMessage(code: string): string {
   const key = code.replace("auth/", "");

@@ -3,7 +3,7 @@
 import { useSignUp, type SignUpStep } from "@/src/modules/auth/controller/use-sign-up";
 import { AUTH_ROUTES } from "@/src/modules/auth/model/auth-routes";
 import { AuthHeader, InlinePrompt, OrDivider } from "@/src/modules/auth/view/components/auth-parts";
-import { GoogleButton } from "@/src/modules/auth/view/components/google-button";
+import { SocialButtons } from "@/src/modules/auth/view/components/social-buttons";
 import { PasswordInput } from "@/src/modules/auth/view/components/password-input";
 import { Button, MessageBox, TextField } from "@/src/shared/view/components/cognix-ui";
 
@@ -80,7 +80,7 @@ export function CadastroScreen() {
 
       <OrDivider />
 
-      <GoogleButton onClick={ctrl.handleGoogle} disabled={ctrl.loading} />
+      <SocialButtons onSelect={ctrl.handleSocial} disabled={ctrl.loading} />
 
       <InlinePrompt prefix="Já tem conta?" href={AUTH_ROUTES.login}>
         Entrar
