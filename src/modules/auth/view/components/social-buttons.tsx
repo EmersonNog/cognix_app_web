@@ -13,7 +13,7 @@ export function SocialButtons({
   disabled?: boolean;
 }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 short:gap-2.5 tiny:gap-2">
       <Button variant="outline" block onClick={() => onSelect("google")} disabled={disabled} className="text-[16px]">
         <GoogleIcon />
         Continuar com Google

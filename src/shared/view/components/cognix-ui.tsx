@@ -110,7 +110,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZES = {
-  lg: "h-[52px] px-6 text-[17px]",
+  lg: "h-[52px] px-6 text-[17px] short:h-12 short:text-[16px] tiny:h-11",
   md: "h-11 px-5 text-[15px]",
   sm: "h-9 px-3.5 text-[14px]",
 };
@@ -205,7 +205,7 @@ export function TextAction({
 }
 
 export const inputClass =
-  "h-[54px] w-full rounded-[14px] border border-border bg-surface px-4 text-[16px] text-foreground outline-none transition placeholder:text-muted focus:border-foreground focus:shadow-[inset_0_0_0_0.5px_var(--foreground)]";
+  "h-[54px] w-full rounded-[14px] border border-border bg-surface px-4 text-[16px] text-foreground outline-none transition placeholder:text-muted focus:border-foreground focus:shadow-[inset_0_0_0_0.5px_var(--foreground)] short:h-12 tiny:h-11";
 
 /** Labeled text field (AuthField): 14 semibold label, hairline box, ink on focus. */
 export function TextField({
@@ -222,7 +222,7 @@ export function TextField({
 }) {
   const inputId = id ?? `field-${label.toLowerCase().replace(/\W+/g, "-")}`;
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2 short:gap-1.5">
       <label htmlFor={inputId} className="text-[14px] font-semibold text-foreground">
         {label}
       </label>
@@ -390,7 +390,7 @@ export function MessageBox({
   return (
     <div
       role={type === "error" ? "alert" : "status"}
-      className="flex items-start gap-2.5 rounded-[14px] border border-border bg-surface px-4 py-3 text-[15px] leading-[1.4] text-foreground"
+      className="flex items-start gap-2.5 rounded-[14px] border border-border bg-surface px-4 py-3 text-[15px] leading-[1.4] text-foreground tiny:py-2"
     >
       <span className={cx("mt-0.5 shrink-0", tone)} aria-hidden>
         {type === "error" ? <AlertIcon /> : type === "success" ? <CheckIcon /> : <InfoIcon />}

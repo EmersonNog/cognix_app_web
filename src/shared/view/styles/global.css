@@ -40,6 +40,10 @@
 
 @variant dark (&:where(.dark, .dark *));
 
+/* Short screens (laptops at 720/768 px, small phones): tighter spacing so single-screen pages fit. */
+@custom-variant short (@media (max-height: 820px));
+@custom-variant tiny (@media (max-height: 700px));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

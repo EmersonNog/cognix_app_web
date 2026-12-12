@@ -19,7 +19,7 @@ export function CadastroScreen() {
       <StepProgress step={ctrl.step} />
 
       {ctrl.step === 0 ? (
-        <form onSubmit={ctrl.goToPasswordStep} className="grid gap-[18px]" noValidate>
+        <form onSubmit={ctrl.goToPasswordStep} className="grid gap-[18px] short:gap-3.5 tiny:gap-3" noValidate>
           <TextField
             label="Nome"
             type="text"
@@ -41,12 +41,12 @@ export function CadastroScreen() {
 
           {ctrl.error && <MessageBox type="error">{ctrl.error}</MessageBox>}
 
-          <Button type="submit" block className="mt-2">
+          <Button type="submit" block className="mt-2 short:mt-0">
             Continuar
           </Button>
         </form>
       ) : (
-        <form onSubmit={ctrl.handleSubmit} className="grid gap-[18px]" noValidate>
+        <form onSubmit={ctrl.handleSubmit} className="grid gap-[18px] short:gap-3.5 tiny:gap-3" noValidate>
           <PasswordInput
             label="Senha"
             value={ctrl.password}
@@ -92,7 +92,7 @@ export function CadastroScreen() {
 /** "Etapa 1 de 2 · Seus dados" over two ink/hairline bars, as in the app. */
 function StepProgress({ step }: { step: SignUpStep }) {
   return (
-    <div className="mb-6">
+    <div className="mb-6 short:mb-4 tiny:mb-3">
       <p className="text-[14px] font-semibold text-muted">
         Etapa {step + 1} de 2 · {STEP_LABELS[step]}
       </p>
