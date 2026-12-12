@@ -47,8 +47,8 @@ export function PageTitle({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex items-start justify-between gap-4">
-      <div className="min-w-0">
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0 max-w-full flex-[1_1_16rem]">
         <h1 className="text-[34px] font-semibold leading-[1.1] tracking-[-0.01em] text-foreground">
           {title}
         </h1>
@@ -92,7 +92,7 @@ export function Section({ children, className }: { children: ReactNode; classNam
   );
 }
 
-type ButtonVariant = "primary" | "outline" | "ink" | "danger" | "ghost";
+type ButtonVariant = "primary" | "outline" | "ink" | "danger" | "dangerGhost" | "ghost";
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   // Lime marca-texto action (ElevatedButton in the app); disabled turns grey, never washed-out lime.
@@ -104,6 +104,8 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   ink: "bg-foreground text-background hover:opacity-90 disabled:opacity-45",
   // Red pen, destructive confirmations only.
   danger: "bg-danger text-white hover:opacity-90 disabled:opacity-45",
+  // Red-pen text action that opens a destructive confirmation (e.g. "Encerrar" in a table row).
+  dangerGhost: "bg-transparent text-danger hover:bg-surface-low disabled:opacity-45",
   ghost: "bg-transparent text-foreground underline-offset-4 hover:underline disabled:opacity-45",
 };
 
@@ -125,7 +127,7 @@ export function buttonClass({
   className?: string;
 } = {}) {
   return cx(
-    "inline-flex items-center justify-center gap-2.5 rounded-[14px] font-semibold transition disabled:cursor-not-allowed",
+    "inline-flex shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[14px] font-semibold transition disabled:cursor-not-allowed",
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],
     block && "w-full",

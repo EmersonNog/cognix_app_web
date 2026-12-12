@@ -62,6 +62,11 @@ export function useAccessGrants() {
     busy,
     error,
     notice,
+    /** Drops the last error/success text, e.g. before opening a new dialog. */
+    clearMessages: () => {
+      setError("");
+      setNotice("");
+    },
     grant: (email: string, period: GrantPeriod) =>
       run(() => grantAccess(email.trim(), period), (g) => `Acesso liberado para ${g.email}.`),
     extend: (id: number, period: GrantPeriod) =>
