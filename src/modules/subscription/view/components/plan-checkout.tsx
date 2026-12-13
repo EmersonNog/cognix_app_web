@@ -85,7 +85,15 @@ export function PlanCheckout({
       <form onSubmit={handleSubmit} noValidate className="border-t border-border pt-7 lg:border-t-0 lg:pt-0">
         <SectionTitle title="Finalizar assinatura" subtitle="Pagamento com cartão, em ambiente seguro da AbacatePay." />
 
-        {checkout.planId === "mensal" && <CouponOption checkout={checkout} />}
+        {checkout.planId === "mensal" &&
+          (checkout.introOfferEligible ? (
+            <CouponOption checkout={checkout} />
+          ) : (
+            <p className="mb-6 border-b border-border pb-6 text-[14px] leading-[1.4] text-muted">
+              O desconto de primeiro mês já foi usado nesta conta, aqui ou no app. O plano mensal sai por
+              R$ 29,90.
+            </p>
+          ))}
 
         <div className="grid gap-5">
           <TextField

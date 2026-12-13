@@ -19,7 +19,8 @@ export function SubscriptionScreen() {
   const [checkoutReturn] = useState(() => readCheckoutReturn(window.location.search));
   const confirmation = usePaymentConfirmation(checkoutReturn.paymentReturned);
   const subscription = useSubscription();
-  const checkout = useCheckout(checkoutReturn.planId);
+  // Until the status loads the coupon stays off; the form only shows after it.
+  const checkout = useCheckout(checkoutReturn.planId, subscription.status?.eligibleForMonthlyIntroOffer ?? false);
 
   if (checkoutReturn.paymentReturned) {
     return (

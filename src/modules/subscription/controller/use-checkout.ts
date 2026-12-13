@@ -18,7 +18,12 @@ export interface CheckoutController {
   setCpf: (value: string) => void;
   /** Complete CPF whose check digits are wrong. */
   cpfInvalid: boolean;
-  /** First-month coupon chosen (mensal only). */
+  /**
+   * Still entitled to the first-month discount. One per person, shared with
+   * the app's Google Play / App Store offer (`eligibleForMonthlyIntroOffer`).
+   */
+  introOfferEligible: boolean;
+  /** First-month coupon chosen (mensal only, while still entitled). */
   couponApplied: boolean;
   useCoupon: boolean;
   setUseCoupon: (value: boolean) => void;
@@ -38,7 +43,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function useCheckout(initialPlanId: PlanId): CheckoutController {
+export function useCheckout(initialPlanId: PlanId, introOfferEligible: boolean): CheckoutController {
   const user = auth.currentUser;
   const email = user?.email?.trim().toLowerCase() ?? "";
   const [planId, setPlanId] = useState<PlanId>(initialPlanId);
@@ -49,7 +54,7 @@ export function useCheckout(initialPlanId: PlanId): CheckoutController {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const couponApplied = planId === "mensal" && useCoupon;
+  const couponApplied = planId === "mensal" && useCoupon && introOfferEligible;
   const cpfInvalid = cpfDigits(cpf).length === 11 && !isValidCpf(cpf);
 
   function selectPlan(next: PlanId) {
@@ -123,6 +128,7 @@ export function useCheckout(initialPlanId: PlanId): CheckoutController {
     cpf,
     setCpf,
     cpfInvalid,
+    introOfferEligible,
     couponApplied,
     useCoupon,
     setUseCoupon,
