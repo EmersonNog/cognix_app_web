@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { auth } from "@/src/lib/firebase";
 import { AvatarSelectError, useProfile } from "@/src/modules/profile/controller/use-profile";
+import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
+import { EXAM_LABELS } from "@/src/modules/exam/model/exam-types";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
@@ -160,6 +162,9 @@ export function ProfileScreen() {
   const router = useRouter();
   const [showStore, setShowStore] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  // The app names ENEM until the server says otherwise (currentStudyExam).
+  const examCheck = useStudyExam(auth.currentUser?.uid ?? null);
+  const examTitle = examCheck ? `Sua prova: ${EXAM_LABELS[examCheck.exam ?? "enem"]}` : "Sua prova";
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -226,6 +231,14 @@ export function ProfileScreen() {
 
       <Section>
         <DisciplinesBlock data={data} />
+      </Section>
+
+      <Section>
+        <ListRow
+          title={examTitle}
+          subtitle="Troque entre ENEM, OAB, Medicina, Revalida e Residência."
+          href="/prova"
+        />
       </Section>
 
       <Section>

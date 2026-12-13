@@ -4,6 +4,14 @@ import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useStudyPlan } from "@/src/modules/study-plan/controller/use-study-plan";
 import { MAX_PRIORITY_DISCIPLINES } from "@/src/modules/study-plan/model/study-plan-api";
+import {
+  DAY_OPTIONS,
+  MINUTES_OPTIONS,
+  PERIODS,
+  QUESTION_OPTIONS,
+  SUBJECT_BASED_EXAMS,
+} from "@/src/modules/study-plan/model/study-plan-options";
+import { FocusModePicker, PriorityChips } from "@/src/modules/study-plan/view/components/plan-pickers";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
   Button,
@@ -21,29 +29,6 @@ import type {
   StudyPlanPriorityOptions,
 } from "@/src/modules/study-plan/model/study-plan-types";
 
-// Same choices as the app (lib/pages/study_plan/widgets/study_plan_inputs.dart);
-// all inside the API's accepted ranges (days 1–7, minutes 15–240, questions 10–400).
-const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
-const MINUTES_OPTIONS = [30, 45, 60, 90, 120, 150];
-const QUESTION_OPTIONS = [20, 40, 60, 80, 120, 160];
-
-const PERIODS = [
-  { value: "flexivel", label: "Flexível" },
-  { value: "manha", label: "Manhã" },
-  { value: "tarde", label: "Tarde" },
-  { value: "noite", label: "Noite" },
-];
-
-// Focus modes accepted by the API (constancia | revisao | desempenho).
-const FOCUS_MODES = [
-  { value: "constancia", label: "Constância", desc: "Conta mais os dias em que você estudou." },
-  { value: "revisao", label: "Revisão", desc: "Conta mais o tempo de estudo acumulado." },
-  { value: "desempenho", label: "Desempenho", desc: "Conta mais a quantidade de questões resolvidas." },
-];
-
-// Exams studied by subject (matéria) rather than by ENEM area (StudyExam.isSubjectBased).
-const SUBJECT_BASED_EXAMS = ["oab", "revalida", "residencia"];
-
 /** Keeps a previously saved value selectable even when it is not one of the app's presets. */
 function withCurrent(options: number[], current: number) {
   const values = options.includes(current) ? options : [...options, current].sort((a, b) => a - b);
@@ -57,11 +42,6 @@ function savedStatus(updatedAt?: string) {
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
   return `Salvo em ${day}/${month}.`;
-}
-
-/** "Ciências Humanas e suas tecnologias" → "Ciências Humanas" (studyPlanShortName). Display only; the full name is saved. */
-function shortName(name: string) {
-  return name.replace(/ e suas tecnologias$/i, "").replace(", Códigos", "");
 }
 
 function inputFromPlan(plan: StudyPlanData): StudyPlanInput {
@@ -250,17 +230,7 @@ function PlanForm({
         </Question>
 
         <Question title="O que pesa mais no seu progresso?">
-          <div role="radiogroup" aria-label="Foco do plano" className="divide-y divide-border">
-            {FOCUS_MODES.map((f) => (
-              <FocusRow
-                key={f.value}
-                title={f.label}
-                description={f.desc}
-                selected={draft.focusMode === f.value}
-                onSelect={() => update({ focusMode: f.value })}
-              />
-            ))}
-          </div>
+          <FocusModePicker value={draft.focusMode} onChange={(focusMode) => update({ focusMode })} />
         </Question>
       </div>
 
@@ -319,32 +289,7 @@ function PriorityPicker({
       {all.length === 0 ? (
         <p className="text-[15px] text-muted">Nenhuma opção disponível agora.</p>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {all.map((discipline) => {
-            const isSelected = selected.includes(discipline);
-            const enabled = isSelected || count < MAX_PRIORITY_DISCIPLINES;
-            return (
-              <button
-                key={discipline}
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={discipline}
-                title={discipline}
-                disabled={!enabled}
-                onClick={() => onToggle(discipline)}
-                className={`h-11 rounded-[14px] border-[1.5px] px-3.5 text-[15px] font-semibold transition ${
-                  isSelected
-                    ? "border-foreground bg-foreground text-background"
-                    : enabled
-                      ? "border-border text-foreground hover:bg-surface-low"
-                      : "cursor-not-allowed border-border text-muted opacity-50"
-                }`}
-              >
-                {shortName(discipline)}
-              </button>
-            );
-          })}
-        </div>
+        <PriorityChips options={all} selected={selected} onToggle={onToggle} />
       )}
     </Question>
   );
@@ -357,44 +302,5 @@ function Question({ title, hint, children }: { title: string; hint?: string; chi
       {hint && <p className="mt-1 text-[14px] text-muted">{hint}</p>}
       <div className="mt-3.5">{children}</div>
     </div>
-  );
-}
-
-/** Radio-style row: the marker is an answer-sheet oval, filled when chosen (StudyPlanFocusRow). */
-function FocusRow({
-  title,
-  description,
-  selected,
-  onSelect,
-}: {
-  title: string;
-  description: string;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      className="flex w-full items-center gap-4 py-3.5 text-left transition hover:bg-surface-low"
-    >
-      <span
-        className={`flex h-5 w-7 shrink-0 items-center justify-center rounded-[50%] border-[1.5px] border-foreground ${
-          selected ? "bg-foreground text-background" : "bg-transparent"
-        }`}
-      >
-        {selected && (
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        )}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[17px] font-semibold text-foreground">{title}</span>
-        <span className="mt-0.5 block text-[14px] text-muted">{description}</span>
-      </span>
-    </button>
   );
 }
