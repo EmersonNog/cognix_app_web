@@ -27,5 +27,11 @@ export function parseStudyExam(raw: unknown): StudyExam | null {
   return STUDY_EXAMS.find((exam) => exam === value) ?? null;
 }
 
+/**
+ * `GET /users/exam`: the exam, and for ENEM whether Questões also lists the
+ * vestibular questions (Fuvest, Unicamp, UFPR, Mackenzie).
+ */
+export type SavedStudyExam = { exam: StudyExam | null; includeVestibulares: boolean };
+
 /** Result of `GET /users/exam` for the gate; `failed` lets the student in, as the app does. */
-export type StudyExamCheck = { exam: StudyExam | null; failed: boolean };
+export type StudyExamCheck = SavedStudyExam & { failed: boolean };

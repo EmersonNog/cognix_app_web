@@ -34,6 +34,12 @@ export interface AttemptPayload {
   selected_letter: string;
   discipline: string;
   subcategory: string;
+  /** Whether the hint was opened before answering. */
+  used_hint: boolean;
+  /** The voice tutor is not on the web yet: always false. */
+  used_tutor: boolean;
+  /** Active seconds spent on the question (0–3600). */
+  time_seconds: number;
 }
 
 export interface AttemptResult {
@@ -42,6 +48,110 @@ export interface AttemptResult {
   is_correct: boolean | null;
   correct_letter?: string;
 }
+
+/**
+ * `full` walks every question of the subcategory (simulado); `round` and
+ * `review` load one short round from `GET /questions/round` (app's
+ * TrainingSessionMode without the trail checkpoint).
+ */
+export type TrainingSessionMode = "full" | "round" | "review";
+
+/** `GET /questions/progress`: questions of a subcategory (or of some temas) and the student's answers. */
+export interface QuestionProgress {
+  total: number;
+  answered: number;
+  /** Questions whose latest answer was wrong. */
+  wrong: number;
+}
+
+/** One assunto (tema) inside a subcategory, with the student's progress (OAB). */
+export interface QuestionTemaItem {
+  name: string;
+  total: number;
+  answered: number;
+  wrong: number;
+}
+
+/** `GET /questions/round`: one round of unanswered (`new`) or latest-wrong (`review`) questions. */
+export interface QuestionRound {
+  items: QuestionItem[];
+  mode: "new" | "review";
+  size: number;
+  remaining: number;
+  total: number;
+}
+
+/** Tag on a subject cover: "Em andamento" / "Concluída", or none. */
+export type SubjectStatus = "available" | "inProgress" | "completed";
+
+/** Modes saved in a snapshot; the full simulado omits the key, as the app does. */
+export type RoundSessionMode = Exclude<TrainingSessionMode, "full">;
+
+/**
+ * Saved session, in the app's format (training_session_state_codec.dart) so
+ * `POST /sessions` accepts it and the app and the web resume each other's
+ * sessions. One slot per subcategory, locally and on the server.
+ */
+interface TrainingSessionSnapshotBase {
+  stateVersion: number;
+  discipline: string;
+  subcategory: string;
+  /** Epoch milliseconds; the newer of the local and the server copy wins. */
+  savedAt: number;
+  /** Omitted for the full simulado (a missing mode means full). */
+  mode?: RoundSessionMode;
+  roundSize?: number;
+  /** Assuntos a round was narrowed to (OAB); omitted = the whole subcategory. */
+  temas?: string[];
+}
+
+export interface InProgressSessionSnapshot extends TrainingSessionSnapshotBase {
+  completed: false;
+  currentIndex: number;
+  questionIds: number[];
+  /** Question id → index of the alternative currently marked. */
+  selections: Record<string, number>;
+  /** Question id → letter sent to `/attempts`. */
+  lastSubmitted: Record<string, string>;
+  isCorrect: Record<string, boolean | null>;
+  correctOptionIndexByQuestionId: Record<string, number>;
+  elapsedSeconds: number;
+  paused: boolean;
+  totalAvailable: number | null;
+  offset: number;
+  showingAnswerFeedback: boolean;
+  feedbackQuestionId: number | null;
+  currentCorrectOptionIndex: number | null;
+  lastAnswerWasCorrect: boolean | null;
+  /** Local copy only; the server copy keeps the ids and they are fetched again. */
+  questions?: QuestionItem[];
+}
+
+export interface CompletedSessionResult {
+  totalQuestions: number;
+  answeredQuestions: number;
+  correctAnswers: number;
+  wrongAnswers: number;
+  elapsedSeconds: number;
+  /** Omitted for the full simulado. */
+  mode?: RoundSessionMode;
+}
+
+/** Web local copy only: the answer sheet, so reopening a finished simulado still shows it. */
+export interface CompletedSessionReview {
+  questions: QuestionItem[];
+  lastSubmitted: Record<string, string>;
+  isCorrect: Record<string, boolean | null>;
+  correctLetter: Record<string, string>;
+}
+
+export interface CompletedSessionSnapshot extends TrainingSessionSnapshotBase {
+  completed: true;
+  result: CompletedSessionResult;
+  review?: CompletedSessionReview;
+}
+
+export type TrainingSessionSnapshot = InProgressSessionSnapshot | CompletedSessionSnapshot;
 
 export interface TrainingSessionOverviewItem {
   discipline: string;

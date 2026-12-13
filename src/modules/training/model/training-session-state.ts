@@ -1,150 +1,234 @@
-import type { AttemptResult, QuestionItem } from "@/src/modules/training/model/training-types";
+import type {
+  CompletedSessionResult,
+  QuestionItem,
+  TrainingSessionMode,
+} from "@/src/modules/training/model/training-types";
 
 export type TrainingSessionPhase =
   | "loading"
-  | "restoring"
   | "active"
   | "submitting"
   | "feedback"
   | "results"
+  | "empty"
   | "error";
 
-export interface TrainingSessionState {
-  phase: TrainingSessionPhase;
-  questions: QuestionItem[];
-  currentIndex: number;
+/** What the student asked for: the mode, and for rounds their size and assuntos. */
+export interface TrainingSessionSetup {
+  mode: TrainingSessionMode;
+  roundSize: number;
+  temas: string[];
+}
+
+/** Answers keyed by question id. */
+export interface TrainingSessionAnswers {
+  /** Letter marked but not sent yet. */
   pending: Record<number, string>;
+  /** Letter sent to `/attempts`. */
   selections: Record<number, string>;
   isCorrect: Record<number, boolean | null>;
   correctLetter: Record<number, string>;
+}
+
+/** Outcome of loading a session (training-session-restore.ts). */
+export type TrainingSessionLoad =
+  | { kind: "fresh"; questions: QuestionItem[] }
+  | ({
+      kind: "restored";
+      questions: QuestionItem[];
+      roundSize: number;
+      temas: string[];
+      currentIndex: number;
+      elapsedSeconds: number;
+    } & TrainingSessionAnswers)
+  | {
+      kind: "completed";
+      result: CompletedSessionResult;
+      /** Null when only the summary was saved (e.g. finished in the app). */
+      review: ({ questions: QuestionItem[] } & Omit<TrainingSessionAnswers, "pending">) | null;
+    };
+
+export interface TrainingSessionState extends TrainingSessionSetup, TrainingSessionAnswers {
+  phase: TrainingSessionPhase;
+  questions: QuestionItem[];
+  currentIndex: number;
   feedbackQuestionId: number | null;
-  errorMsg: string;
+  /** Set when the session finished (phase `results`). */
+  result: CompletedSessionResult | null;
+  /** "Simulado/Rodada/Revisão restaurada…" until the student acts. */
+  restoredNotice: boolean;
+  /** The last answer could not be saved; "Responder" tries again. */
+  submitFailed: boolean;
+  /** `error` because the questions need an active plan. */
+  locked: boolean;
+  /** Bumped by every change worth saving; 0 = nothing to save yet. */
+  revision: number;
 }
 
 export type TrainingSessionAction =
-  | { type: "RESTORING" }
-  | {
-      type: "LOADED";
-      questions: QuestionItem[];
-      restore?: Partial<TrainingSessionState>;
-      completed?: boolean;
-    }
-  | { type: "ERROR"; msg: string }
+  | { type: "LOADING"; setup: TrainingSessionSetup }
+  | { type: "LOADED"; load: TrainingSessionLoad }
+  | { type: "ERROR"; locked: boolean }
   | { type: "SELECT"; questionId: number; letter: string }
   | { type: "SUBMIT_START" }
-  | { type: "SUBMIT_DONE"; questionId: number; letter: string; result: AttemptResult }
-  | { type: "NEXT" }
-  | { type: "PREV" }
-  | { type: "RESET" };
+  | { type: "SUBMIT_DONE"; questionId: number; letter: string; isCorrect: boolean | null; correctLetter: string | null }
+  | { type: "SUBMIT_FAILED"; locked: boolean }
+  | { type: "NEXT"; elapsedSeconds: number }
+  | { type: "PREV" };
 
-export const INITIAL_TRAINING_SESSION_STATE: TrainingSessionState = {
-  phase: "loading",
-  questions: [],
-  currentIndex: 0,
-  pending: {},
-  selections: {},
-  isCorrect: {},
-  correctLetter: {},
-  feedbackQuestionId: null,
-  errorMsg: "",
-};
+export function initialTrainingSessionState(setup: TrainingSessionSetup): TrainingSessionState {
+  return {
+    ...setup,
+    phase: "loading",
+    questions: [],
+    currentIndex: 0,
+    pending: {},
+    selections: {},
+    isCorrect: {},
+    correctLetter: {},
+    feedbackQuestionId: null,
+    result: null,
+    restoredNotice: false,
+    submitFailed: false,
+    locked: false,
+    revision: 0,
+  };
+}
 
 export function trainingSessionReducer(
   state: TrainingSessionState,
   action: TrainingSessionAction,
 ): TrainingSessionState {
   switch (action.type) {
-    case "RESTORING":
-      return { ...state, phase: "restoring" };
+    case "LOADING":
+      return initialTrainingSessionState(action.setup);
 
     case "LOADED":
-      return restoreLoadedSession(state, action);
+      return applyLoad(state, action.load);
 
     case "ERROR":
-      return { ...state, phase: "error", errorMsg: action.msg };
+      return { ...state, phase: "error", locked: action.locked };
 
     case "SELECT":
       if (state.phase !== "active") return state;
-      return { ...state, pending: { ...state.pending, [action.questionId]: action.letter } };
+      return {
+        ...state,
+        pending: { ...state.pending, [action.questionId]: action.letter },
+        restoredNotice: false,
+        submitFailed: false,
+        revision: state.revision + 1,
+      };
 
     case "SUBMIT_START":
-      return { ...state, phase: "submitting" };
+      return { ...state, phase: "submitting", restoredNotice: false, submitFailed: false };
 
-    case "SUBMIT_DONE":
+    case "SUBMIT_DONE": {
+      const pending = { ...state.pending };
+      delete pending[action.questionId];
+      const correctLetter = { ...state.correctLetter };
+      if (action.correctLetter) correctLetter[action.questionId] = action.correctLetter;
       return {
         ...state,
         phase: "feedback",
+        pending,
         selections: { ...state.selections, [action.questionId]: action.letter },
-        isCorrect: { ...state.isCorrect, [action.questionId]: action.result.is_correct },
-        correctLetter: {
-          ...state.correctLetter,
-          [action.questionId]: action.result.correct_letter ?? "",
-        },
+        isCorrect: { ...state.isCorrect, [action.questionId]: action.isCorrect },
+        correctLetter,
         feedbackQuestionId: action.questionId,
+        revision: state.revision + 1,
       };
+    }
+
+    case "SUBMIT_FAILED":
+      return action.locked
+        ? { ...state, phase: "error", locked: true }
+        : { ...state, phase: "active", submitFailed: true };
 
     case "NEXT": {
       const next = state.currentIndex + 1;
       if (next >= state.questions.length) {
-        return { ...state, phase: "results", currentIndex: next };
+        return {
+          ...state,
+          phase: "results",
+          currentIndex: state.questions.length,
+          feedbackQuestionId: null,
+          result: buildResult(state, action.elapsedSeconds),
+          restoredNotice: false,
+          revision: state.revision + 1,
+        };
       }
-      return { ...state, phase: "active", currentIndex: next, feedbackQuestionId: null };
+      return { ...phaseAt(state, next), restoredNotice: false, revision: state.revision + 1 };
     }
 
-    case "PREV": {
-      if (state.currentIndex <= 0) return state;
-      const prev = state.currentIndex - 1;
-      const prevQuestion = state.questions[prev];
-      const inFeedback = prevQuestion ? Boolean(state.selections[prevQuestion.id]) : false;
-      return {
-        ...state,
-        phase: inFeedback ? "feedback" : "active",
-        currentIndex: prev,
-        feedbackQuestionId: inFeedback && prevQuestion ? prevQuestion.id : null,
-      };
-    }
-
-    case "RESET":
-      return { ...INITIAL_TRAINING_SESSION_STATE };
+    case "PREV":
+      if (state.currentIndex <= 0 || state.phase === "submitting") return state;
+      return { ...phaseAt(state, state.currentIndex - 1), restoredNotice: false, revision: state.revision + 1 };
 
     default:
       return state;
   }
 }
 
-function restoreLoadedSession(
-  state: TrainingSessionState,
-  action: Extract<TrainingSessionAction, { type: "LOADED" }>,
-): TrainingSessionState {
-  const restore = action.restore ?? {};
+/** Moves to `index`: an answered question shows its feedback (locked), others are open. */
+function phaseAt(state: TrainingSessionState, index: number): TrainingSessionState {
+  const question = state.questions[index];
+  const answered = question !== undefined && state.selections[question.id] !== undefined;
+  return {
+    ...state,
+    phase: answered ? "feedback" : "active",
+    currentIndex: index,
+    feedbackQuestionId: answered ? question.id : null,
+    submitFailed: false,
+  };
+}
 
-  if (action.completed) {
+/** App's _finishSessionForState: answered = answers with a known outcome. */
+function buildResult(state: TrainingSessionState, elapsedSeconds: number): CompletedSessionResult {
+  const outcomes = state.questions.map((question) => state.isCorrect[question.id]);
+  const correctAnswers = outcomes.filter((outcome) => outcome === true).length;
+  const wrongAnswers = outcomes.filter((outcome) => outcome === false).length;
+  return {
+    totalQuestions: state.questions.length,
+    answeredQuestions: correctAnswers + wrongAnswers,
+    correctAnswers,
+    wrongAnswers,
+    elapsedSeconds: Math.max(0, Math.round(elapsedSeconds)),
+    ...(state.mode === "full" ? {} : { mode: state.mode }),
+  };
+}
+
+function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad): TrainingSessionState {
+  if (load.kind === "completed") {
     return {
       ...state,
       phase: "results",
-      questions: action.questions,
-      currentIndex: action.questions.length,
-      pending: {},
-      selections: restore.selections ?? {},
-      isCorrect: restore.isCorrect ?? {},
-      correctLetter: restore.correctLetter ?? {},
-      feedbackQuestionId: null,
+      questions: load.review?.questions ?? [],
+      currentIndex: load.review?.questions.length ?? 0,
+      selections: load.review?.selections ?? {},
+      isCorrect: load.review?.isCorrect ?? {},
+      correctLetter: load.review?.correctLetter ?? {},
+      result: load.result,
+      revision: 0,
     };
   }
 
-  const restoredIndex = typeof restore.currentIndex === "number" ? restore.currentIndex : 0;
-  const restoredQuestion = action.questions[restoredIndex];
-  const hasFeedback = restoredQuestion && restore.feedbackQuestionId === restoredQuestion.id;
+  if (load.questions.length === 0) return { ...state, phase: "empty" };
 
-  return {
+  if (load.kind === "fresh") {
+    return { ...state, phase: "active", questions: load.questions, currentIndex: 0, revision: 1 };
+  }
+
+  const restored: TrainingSessionState = {
     ...state,
-    phase: hasFeedback ? "feedback" : "active",
-    questions: action.questions,
-    currentIndex: restoredIndex,
-    pending: {},
-    selections: restore.selections ?? {},
-    isCorrect: restore.isCorrect ?? {},
-    correctLetter: restore.correctLetter ?? {},
-    feedbackQuestionId: restore.feedbackQuestionId ?? null,
+    roundSize: state.mode === "full" ? state.roundSize : load.roundSize,
+    temas: state.mode === "full" ? [] : load.temas,
+    questions: load.questions,
+    pending: load.pending,
+    selections: load.selections,
+    isCorrect: load.isCorrect,
+    correctLetter: load.correctLetter,
+    restoredNotice: true,
+    revision: 1,
   };
+  return phaseAt(restored, Math.min(Math.max(load.currentIndex, 0), load.questions.length - 1));
 }

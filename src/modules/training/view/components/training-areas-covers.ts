@@ -128,3 +128,25 @@ export function trainingSubjectCover(subject: string, discipline: string): strin
   const file = SUBJECT_FILES[plain(subject)];
   return file ? `/covers/subjects/${file}.jpg` : trainingAreaArt(discipline).cover;
 }
+
+/** The four ENEM areas in the order of the app's Questões grid (training_area_models.dart). */
+const ENEM_AREA_ORDER = [
+  "ciencias da natureza e suas tecnologias",
+  "ciencias humanas e suas tecnologias",
+  "linguagens, codigos e suas tecnologias",
+  "matematica e suas tecnologias",
+];
+
+/** Areas in the app's order (Natureza, Humanas, Linguagens, Matemática); others keep the API order, after them. */
+export function sortTrainingAreas(disciplines: string[]): string[] {
+  const rank = (discipline: string) => {
+    const index = ENEM_AREA_ORDER.indexOf(plain(discipline));
+    return index < 0 ? ENEM_AREA_ORDER.length : index;
+  };
+  return [...disciplines].sort((a, b) => rank(a) - rank(b));
+}
+
+/** "Foco Medicina": Vestibular de Medicina leads with Natureza (trainingAreaFocusTag). */
+export function trainingAreaFocusTag(isMedicina: boolean, discipline: string): string | null {
+  return isMedicina && plain(discipline) === ENEM_AREA_ORDER[0] ? "Foco Medicina" : null;
+}

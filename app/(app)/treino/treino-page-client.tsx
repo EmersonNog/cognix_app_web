@@ -10,6 +10,6 @@ const TrainingAreasScreen = dynamic(
   { ssr: false }
 );
 
-export function TreinoPageClient() {
-  return <TrainingAreasScreen />;
+export function TreinoPageClient({ area }: { area: string }) {
+  return <TrainingAreasScreen area={area} />;
 }

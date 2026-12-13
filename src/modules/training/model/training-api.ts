@@ -1,14 +1,29 @@
 import { api } from "@/src/lib/api-client";
-import { normalizeQuestion, normalizeSubcategoryItem } from "@/src/modules/training/model/training-parsers";
+import {
+  normalizeQuestion,
+  normalizeSubcategoryItem,
+  parseQuestionProgress,
+  parseQuestionRound,
+  parseQuestionTemas,
+} from "@/src/modules/training/model/training-parsers";
 import type {
   AttemptPayload,
   AttemptResult,
+  QuestionItem,
+  QuestionProgress,
+  QuestionRound,
+  QuestionTemaItem,
   QuestionsPage,
   SubcategoryItem,
 } from "@/src/modules/training/model/training-types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApiRecord = Record<string, any>;
+
+/** Largest page `GET /questions` serves. */
+const QUESTIONS_PAGE_SIZE = 200;
+/** Ids per `GET /questions/by_ids` request, to keep URLs short. */
+const BY_IDS_CHUNK = 200;
 
 export function fetchSubcategories(discipline: string): Promise<SubcategoryItem[]> {
   const params = new URLSearchParams({ discipline });
@@ -49,6 +64,77 @@ export function fetchQuestions(
       offset: res.offset,
       total: res.total,
     }));
+}
+
+/** Every question of a subcategory (full simulado): first page, then the rest in parallel. */
+export async function fetchAllQuestions(discipline: string, subcategory: string): Promise<QuestionItem[]> {
+  const first = await fetchQuestions(discipline, subcategory, QUESTIONS_PAGE_SIZE, 0);
+  const total = first.total ?? first.items.length;
+  const offsets: number[] = [];
+  for (let offset = QUESTIONS_PAGE_SIZE; offset < total; offset += QUESTIONS_PAGE_SIZE) offsets.push(offset);
+  const rest = await Promise.all(
+    offsets.map((offset) => fetchQuestions(discipline, subcategory, QUESTIONS_PAGE_SIZE, offset)),
+  );
+  const seen = new Set<number>();
+  return [first, ...rest]
+    .flatMap((page) => page.items)
+    .filter((question) => !seen.has(question.id) && seen.add(question.id));
+}
+
+/** Questions in the order of `ids` (missing ones are skipped). */
+export async function fetchQuestionsByIds(
+  ids: number[],
+  discipline: string,
+  subcategory: string,
+): Promise<QuestionItem[]> {
+  const chunks: number[][] = [];
+  for (let start = 0; start < ids.length; start += BY_IDS_CHUNK) chunks.push(ids.slice(start, start + BY_IDS_CHUNK));
+  const pages = await Promise.all(
+    chunks.map((chunk) =>
+      api.get<{ items?: ApiRecord[] }>(`/questions/by_ids?${new URLSearchParams({ ids: chunk.join(",") })}`),
+    ),
+  );
+  return pages.flatMap((page) => (page.items ?? []).map((row) => normalizeQuestion(row, discipline, subcategory)));
+}
+
+/** Query of a subcategory, narrowed to some assuntos (repeated `tema`) when given. */
+function subcategoryQuery(discipline: string, subcategory: string, temas: string[]): URLSearchParams {
+  const params = new URLSearchParams({ discipline, subcategory });
+  temas.forEach((tema) => params.append("tema", tema));
+  return params;
+}
+
+export function fetchQuestionProgress(
+  discipline: string,
+  subcategory: string,
+  temas: string[] = [],
+): Promise<QuestionProgress> {
+  return api
+    .get<ApiRecord>(`/questions/progress?${subcategoryQuery(discipline, subcategory, temas)}`)
+    .then(parseQuestionProgress);
+}
+
+/** Assuntos of a subcategory with the student's progress in each, biggest first (OAB). */
+export function fetchQuestionTemas(discipline: string, subcategory: string): Promise<QuestionTemaItem[]> {
+  return api
+    .get<ApiRecord>(`/questions/temas?${subcategoryQuery(discipline, subcategory, [])}`)
+    .then(parseQuestionTemas);
+}
+
+/** One round of `size` unanswered (`new`) or latest-wrong (`review`) questions, in random order. */
+export function fetchQuestionRound(
+  discipline: string,
+  subcategory: string,
+  size: number,
+  mode: "new" | "review",
+  temas: string[] = [],
+): Promise<QuestionRound> {
+  const params = subcategoryQuery(discipline, subcategory, temas);
+  params.set("size", String(size));
+  params.set("mode", mode);
+  return api
+    .get<ApiRecord>(`/questions/round?${params}`)
+    .then((res) => parseQuestionRound(res, { mode, size, discipline, subcategory }));
 }
 
 export function submitAttempt(payload: AttemptPayload): Promise<AttemptResult> {

@@ -1,20 +1,36 @@
 "use client";
 
+import Link from "next/link";
+import { auth } from "@/src/lib/firebase";
+import { useIncludeVestibulares } from "@/src/modules/exam/controller/use-include-vestibulares";
+import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
+import { isSubjectBased } from "@/src/modules/exam/model/exam-types";
+import { useSubjectStatuses } from "@/src/modules/training/controller/use-subject-statuses";
 import { useTrainingAreas } from "@/src/modules/training/controller/use-training-areas";
+import { trainingAreaHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
+import type { SubcategoryItem, SubjectStatus } from "@/src/modules/training/model/training-types";
+import { IncludeVestibularesSwitch } from "@/src/modules/training/view/components/include-vestibulares-switch";
+import {
+  sortTrainingAreas,
+  trainingAreaArt,
+  trainingAreaFocusTag,
+  trainingSubjectCover,
+} from "@/src/modules/training/view/components/training-areas-covers";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
   CoverCard,
   LoadingBlock,
-  MessageBox,
   PageTitle,
   SectionTitle,
+  TextAction,
   inputClass,
 } from "@/src/shared/view/components/cognix-ui";
-import {
-  trainingAreaArt,
-  trainingSubjectCover,
-} from "@/src/modules/training/view/components/training-areas-covers";
-import type { SubcategoryItem } from "@/src/modules/training/model/training-types";
+
+const STATUS_LABELS: Record<SubjectStatus, string | null> = {
+  available: null,
+  inProgress: "Em andamento",
+  completed: "Concluída",
+};
 
 /** "5 matérias · 2.019 questões", the caption of area posters and the banner. */
 function areaCaption(subjects: SubcategoryItem[]) {
@@ -22,93 +38,166 @@ function areaCaption(subjects: SubcategoryItem[]) {
   return `${subjects.length} ${subjects.length === 1 ? "matéria" : "matérias"} · ${questions.toLocaleString("pt-BR")} questões`;
 }
 
-export function TrainingAreasScreen() {
+/**
+ * Questões (training_areas_screen.dart): area posters, or one area's subjects
+ * (`?area=`, subjects_tab). OAB, Revalida and Residência are a single area and
+ * open straight on their subjects, as in the app.
+ */
+export function TrainingAreasScreen({ area }: { area: string }) {
   const ctrl = useTrainingAreas();
+  const uid = auth.currentUser?.uid ?? null;
+  const examCheck = useStudyExam(uid);
+  // ENEM until the server says otherwise (app's currentStudyExam).
+  const exam = examCheck?.exam ?? "enem";
+  const vestibulares = useIncludeVestibulares(uid, examCheck);
+  const areas = sortTrainingAreas(ctrl.disciplines);
+  const singleArea = isSubjectBased(exam) && areas.length === 1 ? areas[0] : null;
+  const selected = singleArea ?? (areas.includes(area) ? area : null);
+  const statuses = useSubjectStatuses(
+    selected,
+    ctrl.subcategories.filter((s) => s.discipline === selected).map((s) => s.name),
+  );
 
-  if (ctrl.locked) return <LockedContent />;
+  if (ctrl.initialLoading || (uid && examCheck === null)) {
+    return <LoadingBlock label="Carregando áreas..." />;
+  }
 
-  const hasSelection = ctrl.selectedDiscipline !== "Todas";
-  const disciplineList = ctrl.disciplines.filter((d) => d !== "Todas");
-  const ready = !ctrl.loading && !ctrl.error;
+  if (ctrl.locked) {
+    return (
+      <div>
+        <PageTitle
+          title="Questões"
+          subtitle={
+            selected
+              ? "As listas de questões são liberadas com um plano ativo."
+              : "Escolha uma área. As questões são liberadas com um plano ativo."
+          }
+        />
+        <LockedContent />
+      </div>
+    );
+  }
+
+  if (ctrl.failed && ctrl.disciplines.length === 0) {
+    return (
+      <div className="grid justify-items-center gap-2 py-16 text-center">
+        <p className="text-[15px] text-muted">Não deu para carregar as matérias.</p>
+        <TextAction onClick={ctrl.reload}>Tentar de novo</TextAction>
+      </div>
+    );
+  }
+
+  if (selected) {
+    return (
+      <SelectedArea
+        discipline={selected}
+        allSubjects={ctrl.subcategories.filter((s) => s.discipline === selected)}
+        subjects={ctrl.subjectsOf(selected)}
+        statuses={statuses}
+        search={ctrl.search}
+        onSearch={ctrl.setSearch}
+        showBack={singleArea === null}
+      />
+    );
+  }
+
+  const total = areas.reduce((sum, d) => sum + ctrl.areaTotal(d), 0);
+  const withVestibulares = exam === "medicina" || (exam === "enem" && vestibulares.enabled);
+  const areaCount = `${areas.length} ${areas.length === 1 ? "área" : "áreas"}`;
+  const subtitle =
+    ctrl.loading || vestibulares.saving
+      ? "Escolha uma área para treinar."
+      : withVestibulares
+        ? `${total.toLocaleString("pt-BR")} questões do ENEM e de vestibulares em ${areaCount}. Escolha uma para treinar.`
+        : `${total.toLocaleString("pt-BR")} questões do ENEM em ${areaCount}. Escolha uma para treinar.`;
 
   return (
     <div>
-      {!hasSelection && (
-        <PageTitle title="Treino" subtitle="Escolha uma área para treinar." />
-      )}
+      <PageTitle title="Questões" subtitle={subtitle} />
 
-      {ctrl.loading && <LoadingBlock label="Carregando áreas..." />}
-
-      {ctrl.error && <MessageBox type="error">{ctrl.error}</MessageBox>}
-
-      {ready && !hasSelection && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-          {disciplineList.map((d) => {
-            const art = trainingAreaArt(d);
-            return (
-              <CoverCard
-                key={d}
-                src={art.cover}
-                title={art.title}
-                caption={areaCaption(ctrl.filtered.filter((s) => s.discipline === d))}
-                onClick={() => ctrl.setSelectedDiscipline(d)}
-                className="aspect-[2/3] w-full"
-              />
-            );
-          })}
+      {exam === "enem" && (
+        <div className="mb-4">
+          <IncludeVestibularesSwitch
+            enabled={vestibulares.enabled}
+            saving={vestibulares.saving}
+            error={vestibulares.error}
+            onToggle={async () => {
+              if (await vestibulares.toggle()) ctrl.reload();
+            }}
+          />
         </div>
       )}
 
-      {ready && hasSelection && (
-        <SelectedArea
-          discipline={ctrl.selectedDiscipline}
-          subjects={ctrl.filtered}
-          search={ctrl.search}
-          onSearch={ctrl.setSearch}
-          onBack={() => {
-            ctrl.setSelectedDiscipline("Todas");
-            ctrl.setSearch("");
-          }}
-        />
-      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        {areas.map((d) => {
+          const art = trainingAreaArt(d);
+          const tag = trainingAreaFocusTag(exam === "medicina", d);
+          return (
+            <div key={d} className="relative">
+              <CoverCard
+                src={art.cover}
+                title={art.title}
+                caption={areaCaption(ctrl.subcategories.filter((s) => s.discipline === d))}
+                href={trainingAreaHref(d)}
+                className="aspect-[2/3] w-full"
+              />
+              {tag && <CoverBadge label={tag} />}
+            </div>
+          );
+        })}
+      </div>
     </div>
+  );
+}
+
+/** Small marca-texto tag over a cover's top-left corner (SubjectCover `statusLabel`). */
+function CoverBadge({ label }: { label: string }) {
+  return (
+    <span className="pointer-events-none absolute left-2 top-2 rounded-[6px] bg-highlight px-2 py-[3px] text-[11.5px] font-bold text-on-highlight">
+      {label}
+    </span>
   );
 }
 
 /** One area: wide painting banner, then the subjects as square covers (app's SubjectsTab). */
 function SelectedArea({
   discipline,
+  allSubjects,
   subjects,
+  statuses,
   search,
   onSearch,
-  onBack,
+  showBack,
 }: {
   discipline: string;
+  allSubjects: SubcategoryItem[];
   subjects: SubcategoryItem[];
+  statuses: Record<string, SubjectStatus>;
   search: string;
   onSearch: (value: string) => void;
-  onBack: () => void;
+  showBack: boolean;
 }) {
   const art = trainingAreaArt(discipline);
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={onBack}
-        className="-ml-1 mb-4 inline-flex h-10 items-center gap-1.5 rounded-[14px] px-1 text-[15px] font-semibold text-foreground transition hover:text-muted"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <line x1="19" y1="12" x2="5" y2="12" />
-          <polyline points="12 19 5 12 12 5" />
-        </svg>
-        Áreas
-      </button>
+      {showBack && (
+        <Link
+          href="/treino"
+          className="-ml-1 mb-4 inline-flex h-10 items-center gap-1.5 rounded-[14px] px-1 text-[15px] font-semibold text-foreground transition hover:text-muted"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+          Áreas
+        </Link>
+      )}
 
       <CoverCard
         src={art.cover}
         title={art.title}
-        caption={areaCaption(subjects)}
+        caption={areaCaption(allSubjects)}
         position={art.bannerPosition}
         titleSize={26}
         className="h-[190px] rounded-[20px]! sm:h-[240px]"
@@ -140,17 +229,22 @@ function SelectedArea({
         <p className="text-[15px] text-muted">Nenhuma matéria encontrada.</p>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {subjects.map((item) => (
-            <CoverCard
-              key={`${item.discipline}-${item.name}`}
-              src={trainingSubjectCover(item.name, item.discipline)}
-              title={item.name}
-              caption={`${item.total.toLocaleString("pt-BR")} questões`}
-              href={`/treino/sessao?disciplina=${encodeURIComponent(item.discipline)}&subcategoria=${encodeURIComponent(item.name)}`}
-              titleSize={15}
-              className="aspect-square"
-            />
-          ))}
+          {subjects.map((item) => {
+            const status = STATUS_LABELS[statuses[item.name] ?? "available"];
+            return (
+              <div key={`${item.discipline}-${item.name}`} className="relative">
+                <CoverCard
+                  src={trainingSubjectCover(item.name, item.discipline)}
+                  title={item.name}
+                  caption={`${item.total.toLocaleString("pt-BR")} questões`}
+                  href={trainingDetailHref(item.discipline, item.name)}
+                  titleSize={15}
+                  className="aspect-square"
+                />
+                {status && <CoverBadge label={status} />}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

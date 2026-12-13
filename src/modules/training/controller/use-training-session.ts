@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiError } from "@/src/lib/api-client";
 import { submitAttempt } from "@/src/modules/training/model/training-api";
 import {
@@ -9,146 +9,203 @@ import {
   saveRemoteSession,
   writeLocal,
 } from "@/src/modules/training/model/session-persistence";
+import { TrainingQuestionTracker } from "@/src/modules/training/model/training-question-tracker";
 import { loadTrainingSession } from "@/src/modules/training/model/training-session-restore";
 import { selectTrainingSessionViewData } from "@/src/modules/training/model/training-session-selectors";
+import { buildTrainingSessionSnapshot } from "@/src/modules/training/model/training-session-snapshot";
 import {
-  canPersistTrainingSessionState,
-  buildTrainingSessionSnapshot,
-} from "@/src/modules/training/model/training-session-snapshot";
-import {
-  INITIAL_TRAINING_SESSION_STATE,
+  initialTrainingSessionState,
   trainingSessionReducer,
-  type TrainingSessionPhase,
-  type TrainingSessionState,
+  type TrainingSessionSetup,
 } from "@/src/modules/training/model/training-session-state";
+import type { TrainingSessionSnapshot } from "@/src/modules/training/model/training-types";
 
-export type Phase = TrainingSessionPhase;
+/** Delay before an in-progress snapshot goes to the server (the local copy is immediate). */
+const REMOTE_SAVE_DELAY_MS = 2000;
 
-export function useTrainingSession(disciplina: string, subcategoria: string) {
-  const [state, dispatch] = useReducer(trainingSessionReducer, INITIAL_TRAINING_SESSION_STATE);
-  const [retryCount, setRetryCount] = useState(0);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+/** Session clock: seconds restored from the snapshot plus wall time since loading. */
+interface SessionClock {
+  baseSeconds: number;
+  startedAt: number;
+}
+
+function clockSeconds(clock: SessionClock): number {
+  return clock.baseSeconds + (Date.now() - clock.startedAt) / 1000;
+}
+
+export function useTrainingSession(discipline: string, subcategory: string, initialSetup: TrainingSessionSetup) {
+  const [state, dispatch] = useReducer(trainingSessionReducer, initialSetup, initialTrainingSessionState);
+  // Bumped by "Refazer simulado" / "Mais N" to load a new session of the same setup.
+  const [request, setRequest] = useState({ setup: initialSetup, key: 0 });
+  const clock = useRef<SessionClock>({ baseSeconds: 0, startedAt: 0 });
+  const tracker = useRef<TrainingQuestionTracker | null>(null);
+  const saveTimer = useRef<number | null>(null);
+  const pendingRemote = useRef<TrainingSessionSnapshot | null>(null);
+  const finishSave = useRef<Promise<void> | null>(null);
+  const savedRevision = useRef(0);
 
   useEffect(() => {
-    if (!disciplina || !subcategoria) return;
+    if (!discipline || !subcategory) return;
     let cancelled = false;
 
-    dispatch({ type: "RESTORING" });
-
-    loadTrainingSession(disciplina, subcategoria)
-      .then(({ questions, restore, completed }) => {
+    loadTrainingSession(discipline, subcategory, request.setup)
+      .then((load) => {
         if (cancelled) return;
-        dispatch({ type: "LOADED", questions, restore, completed });
+        clock.current = {
+          baseSeconds: load.kind === "restored" ? load.elapsedSeconds : 0,
+          startedAt: Date.now(),
+        };
+        tracker.current = new TrainingQuestionTracker();
+        dispatch({ type: "LOADED", load });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        dispatch({ type: "ERROR", msg: toTrainingSessionErrorMessage(err) });
+        dispatch({ type: "ERROR", locked: err instanceof ApiError && err.isSubscriptionRequired });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [disciplina, subcategoria, retryCount]);
+  }, [discipline, subcategory, request]);
 
-  const persistState = useCallback((currentState: TrainingSessionState) => {
-    if (!canPersistTrainingSessionState(currentState)) return;
-
-    const snapshot = buildTrainingSessionSnapshot(currentState, disciplina, subcategoria);
-    writeLocal(snapshot);
-
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      void saveRemoteSession(snapshot);
-    }, 2000);
-  }, [disciplina, subcategoria]);
-
+  // Local copy after every change, server copy debounced; a finished session is sent at once.
   useEffect(() => {
-    persistState(state);
-  }, [persistState, state]);
+    if (state.revision === 0 || state.revision === savedRevision.current) return;
+    savedRevision.current = state.revision;
+    const snapshot = buildTrainingSessionSnapshot(state, discipline, subcategory, clockSeconds(clock.current));
+    if (!snapshot) return;
 
+    writeLocal(snapshot);
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+
+    if (snapshot.completed) {
+      pendingRemote.current = null;
+      finishSave.current = saveRemoteSession(snapshot);
+      return;
+    }
+    pendingRemote.current = snapshot;
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null;
+      const pending = pendingRemote.current;
+      pendingRemote.current = null;
+      if (pending) void saveRemoteSession(pending);
+    }, REMOTE_SAVE_DELAY_MS);
+  }, [state, discipline, subcategory]);
+
+  // Leaving the page sends the pending snapshot right away (app's back navigation).
   useEffect(() => {
     return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+      const pending = pendingRemote.current;
+      pendingRemote.current = null;
+      if (pending) void saveRemoteSession(pending);
     };
   }, []);
 
-  const selectOption = useCallback((letter: string) => {
-    const question = state.questions[state.currentIndex];
+  const viewData = selectTrainingSessionViewData(state);
+  const currentQuestionId =
+    state.phase === "active" || state.phase === "submitting" || state.phase === "feedback"
+      ? viewData.currentQuestion?.id
+      : undefined;
+
+  // Time on a question counts while it is on screen.
+  useEffect(() => {
+    if (currentQuestionId !== undefined) tracker.current?.focus(currentQuestionId, clockSeconds(clock.current));
+  }, [currentQuestionId]);
+
+  function selectOption(letter: string) {
+    const question = viewData.currentQuestion;
     if (!question || state.phase !== "active") return;
     dispatch({ type: "SELECT", questionId: question.id, letter });
-  }, [state.currentIndex, state.phase, state.questions]);
+  }
 
-  const confirm = useCallback(async () => {
-    if (state.phase !== "active") return;
+  function markHintOpened() {
+    if (currentQuestionId !== undefined) tracker.current?.markHint(currentQuestionId);
+  }
 
-    const question = state.questions[state.currentIndex];
-    if (!question) return;
-
-    const letter = state.pending[question.id];
-    if (!letter) return;
+  async function confirm() {
+    const question = viewData.currentQuestion;
+    const letter = viewData.pendingLetter;
+    if (state.phase !== "active" || !question || !letter) return;
 
     dispatch({ type: "SUBMIT_START" });
+    const tracking = tracker.current?.snapshot(question.id, clockSeconds(clock.current)) ?? {
+      usedHint: false,
+      timeSeconds: 0,
+    };
 
     try {
       const result = await submitAttempt({
         question_id: question.id,
         selected_letter: letter,
-        discipline: disciplina,
-        subcategory: subcategoria,
+        discipline,
+        subcategory,
+        used_hint: tracking.usedHint,
+        used_tutor: false,
+        time_seconds: tracking.timeSeconds,
       });
-      dispatch({ type: "SUBMIT_DONE", questionId: question.id, letter, result });
-    } catch {
-      dispatch({
-        type: "SUBMIT_DONE",
-        questionId: question.id,
-        letter,
-        result: { question_id: question.id, selected_letter: letter, is_correct: null },
-      });
+      tracker.current?.reset(question.id, clockSeconds(clock.current));
+      // Same fallback as the app: the question's own answer key when the API has none.
+      const correctLetter = result.correct_letter?.trim().toUpperCase() || question.answerKey || null;
+      const isCorrect =
+        typeof result.is_correct === "boolean"
+          ? result.is_correct
+          : correctLetter
+            ? letter.toUpperCase() === correctLetter
+            : null;
+      dispatch({ type: "SUBMIT_DONE", questionId: question.id, letter, isCorrect, correctLetter });
+    } catch (err: unknown) {
+      dispatch({ type: "SUBMIT_FAILED", locked: err instanceof ApiError && err.isSubscriptionRequired });
     }
-  }, [disciplina, state.currentIndex, state.pending, state.phase, state.questions, subcategoria]);
+  }
 
-  const next = useCallback(() => dispatch({ type: "NEXT" }), []);
-  const prev = useCallback(() => dispatch({ type: "PREV" }), []);
+  function next() {
+    dispatch({ type: "NEXT", elapsedSeconds: clockSeconds(clock.current) });
+  }
 
-  const retry = useCallback(() => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    clearLocal(disciplina, subcategoria);
-    void deleteRemoteSession(disciplina, subcategoria);
-    dispatch({ type: "RESET" });
-    setRetryCount((current) => current + 1);
-  }, [disciplina, subcategoria]);
+  function prev() {
+    dispatch({ type: "PREV" });
+  }
 
-  const viewData = selectTrainingSessionViewData(state);
+  /** App's _startSession: clears the saved session (local and server) and starts a new one of the same setup. */
+  async function restart() {
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    pendingRemote.current = null;
+    const setup: TrainingSessionSetup = { mode: state.mode, roundSize: state.roundSize, temas: state.temas };
+    dispatch({ type: "LOADING", setup });
+    // The finished session may still be on its way to the server.
+    await finishSave.current;
+    finishSave.current = null;
+    clearLocal(discipline, subcategory);
+    await deleteRemoteSession(discipline, subcategory);
+    savedRevision.current = 0;
+    setRequest((current) => ({ setup, key: current.key + 1 }));
+  }
 
   return {
     phase: state.phase,
+    mode: state.mode,
+    roundSize: state.roundSize,
+    temas: state.temas,
     questions: state.questions,
     currentIndex: state.currentIndex,
     currentQuestion: viewData.currentQuestion,
     currentResult: viewData.currentResult,
     pendingLetter: viewData.pendingLetter,
     confirmedLetter: viewData.confirmedLetter,
-    selections: state.selections,
     results: viewData.results,
-    errorMsg: state.errorMsg,
-    totalAnswered: viewData.totalAnswered,
-    totalCorrect: viewData.totalCorrect,
+    isCorrect: state.isCorrect,
+    result: state.result,
+    restoredNotice: state.restoredNotice,
+    submitFailed: state.submitFailed,
+    locked: state.locked,
     selectOption,
+    markHintOpened,
     confirm,
     next,
     prev,
-    retry,
+    restart,
   };
-}
-
-function toTrainingSessionErrorMessage(err: unknown): string {
-  if (err instanceof ApiError && err.isSubscriptionRequired) {
-    return "Conteúdo bloqueado.";
-  }
-
-  if (err instanceof Error && err.message) {
-    return err.message;
-  }
-
-  return "Erro inesperado.";
 }

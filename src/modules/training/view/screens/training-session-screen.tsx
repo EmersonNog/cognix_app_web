@@ -1,54 +1,84 @@
 "use client";
 
 import { useTrainingSession } from "@/src/modules/training/controller/use-training-session";
+import { trainingDetailHref } from "@/src/modules/training/model/training-routes";
+import type { TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
 import { QuestionContent } from "@/src/modules/training/view/components/training-session-content";
-import { SessionHeader } from "@/src/modules/training/view/components/training-session-header";
+import { SessionCloseLink, SessionHeader } from "@/src/modules/training/view/components/training-session-header";
 import { HintToggle } from "@/src/modules/training/view/components/training-session-hint-toggle";
 import { SessionResult } from "@/src/modules/training/view/components/training-session-result";
-import { Button, ButtonLink, LoadingBlock, MessageBox } from "@/src/shared/view/components/cognix-ui";
-import type { AttemptResult } from "@/src/modules/training/model/training-types";
+import { Button, LoadingBlock, MessageBox } from "@/src/shared/view/components/cognix-ui";
+import { LockedContent } from "@/src/shared/view/components/locked-content";
 
 interface Props {
   disciplina: string;
   subcategoria: string;
+  mode: TrainingSessionMode;
+  roundSize: number;
+  temas: string[];
 }
 
+const EMPTY_MESSAGES: Record<TrainingSessionMode, string> = {
+  full: "Nenhuma questão encontrada para esta disciplina.",
+  round: "Você já respondeu todas as questões deste assunto.",
+  review: "Nenhum erro para revisar.",
+};
+
+const RESTORED_MESSAGES: Record<TrainingSessionMode, string> = {
+  full: "Simulado restaurado. Continue de onde parou.",
+  round: "Rodada restaurada. Continue de onde parou.",
+  review: "Revisão restaurada. Continue de onde parou.",
+};
+
 /** Question session (pages/training/session): statement, cartão-resposta alternatives, hint, actions. */
-export function TrainingSessionScreen({ disciplina, subcategoria }: Props) {
-  const session = useTrainingSession(disciplina, subcategoria);
+export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSize, temas }: Props) {
+  const session = useTrainingSession(disciplina, subcategoria, { mode, roundSize, temas });
+  const detailHref = trainingDetailHref(disciplina, subcategoria);
 
-  if (session.phase === "loading" || session.phase === "restoring") {
-    return <LoadingBlock label={session.phase === "restoring" ? "Restaurando simulado…" : undefined} />;
-  }
-
-  if (session.phase === "error") {
+  if (session.phase === "loading") {
     return (
-      <div className="mx-auto grid max-w-lg gap-4 py-16">
-        <MessageBox type="error">{session.errorMsg}</MessageBox>
-        <ButtonLink href="/treino" variant="outline" size="md" className="justify-self-start">
-          Voltar ao treino
-        </ButtonLink>
+      <div className="mx-auto max-w-2xl">
+        <CloseBar href={detailHref} />
+        <LoadingBlock label="Restaurando simulado…" />
       </div>
     );
   }
 
-  if (session.phase === "results") {
+  if (session.phase === "error" || session.phase === "empty") {
+    if (session.locked) return <LockedContent />;
+    return (
+      <div className="mx-auto max-w-2xl">
+        <CloseBar href={detailHref} />
+        <p className="py-16 text-center font-[family-name:var(--font-reading)] text-[15px] text-muted">
+          {session.phase === "empty" ? EMPTY_MESSAGES[session.mode] : "Não foi possível carregar as questões."}
+        </p>
+      </div>
+    );
+  }
+
+  if (session.phase === "results" && session.result) {
     return (
       <SessionResult
-        disciplina={disciplina}
-        subcategoria={subcategoria}
-        totalCorrect={session.totalCorrect}
-        totalAnswered={session.totalAnswered}
+        discipline={disciplina}
+        subcategory={subcategoria}
+        mode={session.mode}
+        roundSize={session.roundSize}
+        temas={session.temas}
+        result={session.result}
         questions={session.questions}
-        results={session.results as Record<number, AttemptResult>}
-        onRetry={session.retry}
+        isCorrect={session.isCorrect}
+        results={session.results}
+        detailHref={detailHref}
+        onRestart={() => void session.restart()}
       />
     );
   }
 
-  const total = session.questions?.length ?? 0;
-  const q = session.currentQuestion!;
+  const q = session.currentQuestion;
+  if (!q) return null;
+
+  const total = session.questions.length;
   const inFeedback = session.phase === "feedback";
   const isSubmitting = session.phase === "submitting";
   const result = session.currentResult;
@@ -63,7 +93,13 @@ export function TrainingSessionScreen({ disciplina, subcategoria }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <SessionHeader currentIndex={session.currentIndex} total={total} />
+      <SessionHeader currentIndex={session.currentIndex} total={total} closeHref={detailHref} />
+
+      {session.restoredNotice && (
+        <div className="mt-2">
+          <MessageBox type="success">{RESTORED_MESSAGES[session.mode]}</MessageBox>
+        </div>
+      )}
 
       <div className="mt-3">
         <p className="mb-2 truncate text-[13px] text-muted">{caption}</p>
@@ -92,7 +128,7 @@ export function TrainingSessionScreen({ disciplina, subcategoria }: Props) {
               fileUrl={alt.fileUrl}
               state={state}
               selected={selected}
-              locked={inFeedback}
+              locked={inFeedback || isSubmitting}
               onSelect={() => session.selectOption(alt.letter)}
             />
           );
@@ -101,7 +137,13 @@ export function TrainingSessionScreen({ disciplina, subcategoria }: Props) {
 
       {tip && (
         <div className="mt-3">
-          <HintToggle key={q.id} tip={tip} />
+          <HintToggle key={q.id} tip={tip} onOpened={session.markHintOpened} />
+        </div>
+      )}
+
+      {session.submitFailed && (
+        <div className="mt-4">
+          <MessageBox type="error">Não foi possível salvar sua resposta. Tente novamente.</MessageBox>
         </div>
       )}
 
@@ -110,7 +152,7 @@ export function TrainingSessionScreen({ disciplina, subcategoria }: Props) {
           <Button
             variant="outline"
             onClick={session.prev}
-            disabled={inFeedback}
+            disabled={isSubmitting}
             aria-label="Questão anterior"
             title="Questão anterior"
             className="w-[52px] shrink-0 px-0"
@@ -126,11 +168,20 @@ export function TrainingSessionScreen({ disciplina, subcategoria }: Props) {
             {isLast ? "Ver resultado" : "Próxima"}
           </Button>
         ) : (
-          <Button block onClick={session.confirm} disabled={!pending} loading={isSubmitting}>
+          <Button block onClick={() => void session.confirm()} disabled={!pending} loading={isSubmitting}>
             Responder
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Close button alone, over loading and message states (app's _withCloseBar). */
+function CloseBar({ href }: { href: string }) {
+  return (
+    <div className="flex h-[52px] items-center">
+      <SessionCloseLink href={href} />
     </div>
   );
 }

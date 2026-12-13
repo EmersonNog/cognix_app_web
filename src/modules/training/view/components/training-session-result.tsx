@@ -1,13 +1,25 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
+import { useQuestionProgress } from "@/src/modules/training/controller/use-question-progress";
 import { AnswerBubble } from "@/src/modules/training/view/components/training-session-answer-bubble";
 import { isImageUrl } from "@/src/modules/training/view/components/training-session-content";
-import { SectionTitle, Stat, StatRow, buttonClass } from "@/src/shared/view/components/cognix-ui";
-import type { AttemptResult, QuestionItem } from "@/src/modules/training/model/training-types";
+import { GabaritoDialog } from "@/src/modules/training/view/components/training-session-gabarito-dialog";
+import { SessionCloseLink } from "@/src/modules/training/view/components/training-session-header";
+import { Button, ButtonLink, SectionTitle } from "@/src/shared/view/components/cognix-ui";
+import { InlineMarkdown } from "@/src/shared/view/components/inline-markdown";
+import type {
+  AttemptResult,
+  CompletedSessionResult,
+  QuestionItem,
+  TrainingSessionMode,
+} from "@/src/modules/training/model/training-types";
 
 /** Up to this many questions the answer sheet fits on screen; longer ones get a strip. */
 const INLINE_GABARITO_LIMIT = 20;
 
-/** First text lines of a statement, without image URLs. */
+/** First text lines of a statement, without image URLs (empty for image-only statements). */
 function statementPreview(statement: string): string {
   return statement
     .split(/\r?\n/)
@@ -16,43 +28,84 @@ function statementPreview(statement: string): string {
     .trim();
 }
 
-/** Flat result view (training_results_screen.dart): big score, gabarito, hairline stats. */
+/** `m:ss`, or `h:mm:ss` from one hour up (trainingResultsFormatElapsed). */
+function formatElapsed(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${Math.floor(seconds / 60)}:${rest}`;
+}
+
+/** "3 acertos, 1 erro, 2 em branco". */
+function countsLabel(outcomes: (boolean | null)[]): string {
+  const correct = outcomes.filter((outcome) => outcome === true).length;
+  const wrong = outcomes.filter((outcome) => outcome === false).length;
+  const blank = outcomes.length - correct - wrong;
+  return [
+    `${correct} ${correct === 1 ? "acerto" : "acertos"}`,
+    `${wrong} ${wrong === 1 ? "erro" : "erros"}`,
+    ...(blank > 0 ? [`${blank} em branco`] : []),
+  ].join(", ");
+}
+
+/** Flat result view (training_results_screen.dart): big score, gabarito, time, next step. */
 export function SessionResult({
-  disciplina,
-  subcategoria,
-  totalCorrect,
-  totalAnswered,
+  discipline,
+  subcategory,
+  mode,
+  roundSize,
+  temas,
+  result,
   questions,
+  isCorrect,
   results,
-  onRetry,
+  detailHref,
+  onRestart,
 }: {
-  disciplina: string;
-  subcategoria: string;
-  totalCorrect: number;
-  totalAnswered: number;
+  discipline: string;
+  subcategory: string;
+  mode: TrainingSessionMode;
+  roundSize: number;
+  temas: string[];
+  result: CompletedSessionResult;
+  /** Empty when only the summary was saved (finished elsewhere): no gabarito then. */
   questions: QuestionItem[];
+  isCorrect: Record<number, boolean | null>;
   results: Record<number, AttemptResult>;
-  onRetry: () => void;
+  detailHref: string;
+  onRestart: () => void;
 }) {
-  const outcomes: (boolean | null)[] = questions.map((q) => results[q.id]?.is_correct ?? null);
-  const wrongCount = outcomes.filter((o) => o === false).length;
-  const blankCount = outcomes.filter((o) => o === null).length;
-  const pct = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+  const [gabaritoOpen, setGabaritoOpen] = useState(false);
+  const outcomes = questions.map((question) => isCorrect[question.id] ?? null);
   const title =
-    !subcategoria.trim() || subcategoria === disciplina ? disciplina : `Simulado de ${subcategoria}`;
-  const retryHref = `/treino/sessao?disciplina=${encodeURIComponent(disciplina)}&subcategoria=${encodeURIComponent(subcategoria)}`;
+    !subcategory.trim() || subcategory === discipline
+      ? discipline
+      : mode === "round"
+        ? `Rodada de ${subcategory}`
+        : mode === "review"
+          ? `Revisão de ${subcategory}`
+          : `Simulado de ${subcategory}`;
+  const perQuestion =
+    result.answeredQuestions === 0 ? "—" : formatElapsed(result.elapsedSeconds / result.answeredQuestions);
 
   return (
-    <div className="mx-auto max-w-2xl pt-6 sm:pt-12">
-      <p className="text-[64px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-foreground">
-        {totalCorrect} de {questions.length}
-      </p>
-      <p className="mt-3 text-[17px] leading-[1.4] text-muted">{title}</p>
+    <div className="mx-auto max-w-2xl">
+      <div className="flex h-[52px] items-center">
+        <SessionCloseLink href={detailHref} />
+      </div>
+
+      <div className="pt-6 sm:pt-10">
+        <p className="text-[56px] font-bold leading-none tracking-[-0.02em] tabular-nums text-foreground sm:text-[64px]">
+          {result.correctAnswers} de {result.totalQuestions}
+        </p>
+        <p className="mt-3 text-[17px] leading-[1.4] text-muted">{title}</p>
+      </div>
 
       {outcomes.length > 0 && outcomes.length <= INLINE_GABARITO_LIMIT && (
         <div
           className="mt-12 grid grid-cols-5 justify-items-center gap-y-6 pl-3 sm:grid-cols-10"
-          aria-label={`Gabarito: ${totalCorrect} acertos, ${wrongCount} erros${blankCount > 0 ? `, ${blankCount} em branco` : ""}`}
+          aria-label={`Gabarito: ${countsLabel(outcomes)}`}
           role="img"
         >
           {outcomes.map((outcome, i) => (
@@ -72,7 +125,7 @@ export function SessionResult({
         <div className="mt-10">
           <div
             role="img"
-            aria-label={`Gabarito: ${totalCorrect} acertos, ${wrongCount} erros${blankCount > 0 ? `, ${blankCount} em branco` : ""}`}
+            aria-label={`Gabarito: ${countsLabel(outcomes)}`}
             className="flex h-7 w-full overflow-hidden border border-foreground dark:border-transparent"
           >
             {outcomes.map((outcome, i) => (
@@ -82,28 +135,48 @@ export function SessionResult({
               />
             ))}
           </div>
-          <p className="mt-3 text-[15px] text-muted">
-            {totalCorrect} {totalCorrect === 1 ? "acerto" : "acertos"}, {wrongCount} {wrongCount === 1 ? "erro" : "erros"}
-            {blankCount > 0 && `, ${blankCount} em branco`}
-          </p>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="text-[15px] text-muted">{countsLabel(outcomes)}</p>
+            <button
+              type="button"
+              onClick={() => setGabaritoOpen(true)}
+              className="-mr-2 inline-flex min-h-11 shrink-0 items-center rounded-[10px] px-2 text-[15px] font-semibold text-foreground transition hover:bg-surface-low"
+            >
+              Ver gabarito
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="mt-11 border-t border-border pt-6">
-        <StatRow>
-          <Stat value={totalCorrect} label="Acertos" />
-          <Stat value={wrongCount} label="Erros" />
-          <Stat value={pct} suffix="%" label="Aproveitamento" />
-        </StatRow>
+      <div className="mt-11 grid grid-cols-2 border-t border-border pt-6">
+        <div>
+          <p className="text-[28px] font-bold leading-none tabular-nums text-foreground">
+            {formatElapsed(result.elapsedSeconds)}
+          </p>
+          <p className="mt-1.5 text-[13px] text-muted">Tempo total</p>
+        </div>
+        <div>
+          <p className="text-[28px] font-bold leading-none tabular-nums text-foreground">{perQuestion}</p>
+          <p className="mt-1.5 text-[13px] text-muted">Por questão</p>
+        </div>
       </div>
 
-      <div className="mt-8 grid gap-3 sm:grid-cols-2">
-        <Link href={retryHref} onClick={onRetry} className={buttonClass({ block: true })}>
-          Refazer simulado
-        </Link>
-        <Link href="/treino" className={buttonClass({ variant: "outline", block: true })}>
-          Outras áreas
-        </Link>
+      <div className="mt-10">
+        {mode === "full" ? (
+          <Button block onClick={onRestart}>
+            Refazer simulado
+          </Button>
+        ) : (
+          <RoundActions
+            discipline={discipline}
+            subcategory={subcategory}
+            isReview={mode === "review"}
+            roundSize={roundSize}
+            temas={temas}
+            detailHref={detailHref}
+            onNext={onRestart}
+          />
+        )}
       </div>
 
       {questions.length > 0 && (
@@ -119,7 +192,7 @@ export function SessionResult({
                     {i + 1}
                   </span>
                   <p className="line-clamp-2 min-w-0 flex-1 font-[family-name:var(--font-reading)] text-[15px] leading-[1.5] text-foreground">
-                    {statementPreview(q.statement)}
+                    <InlineMarkdown text={statementPreview(q.statement) || q.alternativesIntroduction?.trim() || ""} />
                   </p>
                   <span className="shrink-0 pt-0.5 text-[15px] font-semibold tabular-nums">
                     {r ? (
@@ -142,11 +215,62 @@ export function SessionResult({
         </section>
       )}
 
-      <div className="mt-8 pb-4">
-        <Link href="/dashboard" className="text-[15px] font-semibold text-foreground underline-offset-4 hover:underline">
-          Voltar ao início
-        </Link>
+      {gabaritoOpen && <GabaritoDialog outcomes={outcomes} onClose={() => setGabaritoOpen(false)} />}
+    </div>
+  );
+}
+
+/**
+ * Next-round actions (_RoundActions): live progress decides whether "Mais N"
+ * / "Revisar mais" is still offered. On a failed progress call the action
+ * stays: an empty round shows its own message.
+ */
+function RoundActions({
+  discipline,
+  subcategory,
+  isReview,
+  roundSize,
+  temas,
+  detailHref,
+  onNext,
+}: {
+  discipline: string;
+  subcategory: string;
+  isReview: boolean;
+  roundSize: number;
+  temas: string[];
+  detailHref: string;
+  onNext: () => void;
+}) {
+  const { loading, progress } = useQuestionProgress(discipline, subcategory, temas, true);
+  const hasMore =
+    progress === null ||
+    (isReview ? progress.wrong > 0 : progress.answered < progress.total);
+
+  if (!loading && !hasMore) {
+    return (
+      <div className="grid gap-4">
+        <p className="text-[15px] leading-[1.4] text-muted">
+          {isReview ? "Nenhum erro para revisar." : "Você já respondeu todas as questões deste assunto."}
+        </p>
+        <ButtonLink href={detailHref} block>
+          Parar por hoje
+        </ButtonLink>
       </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-1">
+      <Button block onClick={onNext} disabled={loading}>
+        {isReview ? "Revisar mais" : `Mais ${roundSize}`}
+      </Button>
+      <Link
+        href={detailHref}
+        className="flex h-12 items-center justify-center rounded-[14px] text-[15px] font-semibold text-foreground transition hover:bg-surface-low"
+      >
+        Parar por hoje
+      </Link>
     </div>
   );
 }

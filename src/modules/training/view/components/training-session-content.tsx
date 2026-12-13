@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { InlineMarkdown } from "@/src/shared/view/components/inline-markdown";
 
 /** Same image detection as the app (training_session_question_card.dart). */
 export function isImageUrl(value: string | undefined): boolean {
@@ -51,7 +52,7 @@ export function QuestionContent({ content, emphasis = false }: { content: string
             key={i}
             className={`whitespace-pre-wrap font-[family-name:var(--font-reading)] text-[17px] leading-[1.5] text-foreground ${emphasis ? "font-semibold" : ""}`}
           >
-            {b.value}
+            <InlineMarkdown text={b.value} />
           </p>
         ),
       )}

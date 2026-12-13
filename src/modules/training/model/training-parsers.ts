@@ -1,7 +1,14 @@
 import type {
+  CompletedSessionResult,
+  CompletedSessionReview,
   QuestionAlternative,
   QuestionItem,
+  QuestionProgress,
+  QuestionRound,
+  QuestionTemaItem,
+  RoundSessionMode,
   SubcategoryItem,
+  TrainingSessionSnapshot,
 } from "@/src/modules/training/model/training-types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,6 +43,201 @@ export function normalizeQuestion(
     answerKey: extractAnswerKey(row.gabarito ?? row.answerKey, alternatives),
     tip: optionalText(row.dica ?? row.tip),
   };
+}
+
+export function parseQuestionProgress(payload: ApiRecord): QuestionProgress {
+  return {
+    total: nonNegativeInt(payload.total) ?? 0,
+    answered: nonNegativeInt(payload.answered) ?? 0,
+    wrong: nonNegativeInt(payload.wrong) ?? 0,
+  };
+}
+
+export function parseQuestionTemas(payload: ApiRecord): QuestionTemaItem[] {
+  if (!Array.isArray(payload.items)) return [];
+  return payload.items
+    .filter(isApiRecord)
+    .map((row) => ({
+      name: String(row.name ?? "").trim(),
+      total: nonNegativeInt(row.total) ?? 0,
+      answered: nonNegativeInt(row.answered) ?? 0,
+      wrong: nonNegativeInt(row.wrong) ?? 0,
+    }))
+    .filter((item) => item.name.length > 0);
+}
+
+export function parseQuestionRound(
+  payload: ApiRecord,
+  fallback: { mode: "new" | "review"; size: number; discipline: string; subcategory: string },
+): QuestionRound {
+  const items = Array.isArray(payload.items)
+    ? payload.items
+        .filter(isApiRecord)
+        .map((row) => normalizeQuestion(row, fallback.discipline, fallback.subcategory))
+    : [];
+  return {
+    items,
+    mode: payload.mode === "review" ? "review" : payload.mode === "new" ? "new" : fallback.mode,
+    size: nonNegativeInt(payload.size) ?? fallback.size,
+    remaining: nonNegativeInt(payload.remaining) ?? 0,
+    total: nonNegativeInt(payload.total) ?? 0,
+  };
+}
+
+/**
+ * A saved session (local or `GET /sessions`), or null when it is not one the
+ * web can resume: older web snapshots had no `questionIds` and are dropped.
+ */
+export function parseTrainingSessionSnapshot(raw: unknown): TrainingSessionSnapshot | null {
+  if (!isApiRecord(raw)) return null;
+  const discipline = optionalText(raw.discipline);
+  const subcategory = optionalText(raw.subcategory);
+  if (!discipline || !subcategory) return null;
+
+  const mode = parseRoundMode(raw.mode);
+  const roundSize = nonNegativeInt(raw.roundSize);
+  const temas: string[] = Array.isArray(raw.temas)
+    ? raw.temas.map((tema: unknown) => String(tema ?? "").trim()).filter(Boolean)
+    : [];
+  const base = {
+    stateVersion: nonNegativeInt(raw.stateVersion) ?? 1,
+    discipline,
+    subcategory,
+    savedAt: nonNegativeInt(raw.savedAt) ?? 0,
+    ...(mode ? { mode } : {}),
+    ...(mode && roundSize ? { roundSize } : {}),
+    ...(mode && temas.length > 0 ? { temas } : {}),
+  };
+
+  if (raw.completed === true) {
+    const result = parseCompletedResult(raw.result);
+    if (!result) return null;
+    const review = parseCompletedReview(raw.review, discipline, subcategory);
+    return { ...base, completed: true, result, ...(review ? { review } : {}) };
+  }
+
+  if (!Array.isArray(raw.questionIds)) return null;
+  const questionIds = raw.questionIds
+    .map((id: unknown) => nonNegativeInt(id))
+    .filter((id: number | undefined): id is number => id !== undefined && id > 0);
+  const questions: QuestionItem[] | undefined = Array.isArray(raw.questions)
+    ? raw.questions.filter(isApiRecord).map((row: ApiRecord) => normalizeQuestion(row, discipline, subcategory))
+    : undefined;
+
+  return {
+    ...base,
+    completed: false,
+    currentIndex: nonNegativeInt(raw.currentIndex) ?? 0,
+    questionIds,
+    selections: parseNumberRecord(raw.selections),
+    lastSubmitted: parseLetterRecord(raw.lastSubmitted),
+    isCorrect: parseCorrectRecord(raw.isCorrect),
+    correctOptionIndexByQuestionId: parseNumberRecord(raw.correctOptionIndexByQuestionId),
+    elapsedSeconds: nonNegativeInt(raw.elapsedSeconds) ?? 0,
+    paused: raw.paused === true,
+    totalAvailable: nonNegativeInt(raw.totalAvailable) ?? null,
+    offset: nonNegativeInt(raw.offset) ?? 0,
+    showingAnswerFeedback: raw.showingAnswerFeedback === true,
+    feedbackQuestionId: nonNegativeInt(raw.feedbackQuestionId) ?? null,
+    currentCorrectOptionIndex: nonNegativeInt(raw.currentCorrectOptionIndex) ?? null,
+    lastAnswerWasCorrect: typeof raw.lastAnswerWasCorrect === "boolean" ? raw.lastAnswerWasCorrect : null,
+    ...(questions && questions.length > 0 ? { questions } : {}),
+  };
+}
+
+function parseCompletedResult(raw: unknown): CompletedSessionResult | null {
+  if (!isApiRecord(raw)) return null;
+  const totalQuestions = nonNegativeInt(raw.totalQuestions);
+  const answeredQuestions = nonNegativeInt(raw.answeredQuestions);
+  const correctAnswers = nonNegativeInt(raw.correctAnswers);
+  const wrongAnswers = nonNegativeInt(raw.wrongAnswers);
+  const elapsedSeconds = nonNegativeInt(raw.elapsedSeconds);
+  if (
+    totalQuestions === undefined ||
+    answeredQuestions === undefined ||
+    correctAnswers === undefined ||
+    wrongAnswers === undefined ||
+    elapsedSeconds === undefined
+  ) {
+    return null;
+  }
+  const mode = parseRoundMode(raw.mode);
+  return {
+    totalQuestions,
+    answeredQuestions,
+    correctAnswers,
+    wrongAnswers,
+    elapsedSeconds,
+    ...(mode ? { mode } : {}),
+  };
+}
+
+function parseCompletedReview(
+  raw: unknown,
+  discipline: string,
+  subcategory: string,
+): CompletedSessionReview | null {
+  if (!isApiRecord(raw) || !Array.isArray(raw.questions)) return null;
+  const questions: QuestionItem[] = raw.questions
+    .filter(isApiRecord)
+    .map((row: ApiRecord) => normalizeQuestion(row, discipline, subcategory));
+  if (questions.length === 0) return null;
+  return {
+    questions,
+    lastSubmitted: parseLetterRecord(raw.lastSubmitted),
+    isCorrect: parseCorrectRecord(raw.isCorrect),
+    correctLetter: parseLetterRecord(raw.correctLetter),
+  };
+}
+
+function parseRoundMode(raw: unknown): RoundSessionMode | undefined {
+  const value = String(raw ?? "").trim().toLowerCase();
+  return value === "round" || value === "review" ? value : undefined;
+}
+
+function parseNumberRecord(raw: unknown): Record<string, number> {
+  const result: Record<string, number> = {};
+  if (!isApiRecord(raw)) return result;
+  Object.entries(raw).forEach(([key, value]) => {
+    const number = nonNegativeInt(value);
+    if (QUESTION_ID_KEY.test(key) && number !== undefined) result[key] = number;
+  });
+  return result;
+}
+
+function parseLetterRecord(raw: unknown): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!isApiRecord(raw)) return result;
+  Object.entries(raw).forEach(([key, value]) => {
+    const letter = optionalText(value)?.toUpperCase();
+    if (QUESTION_ID_KEY.test(key) && letter) result[key] = letter;
+  });
+  return result;
+}
+
+function parseCorrectRecord(raw: unknown): Record<string, boolean | null> {
+  const result: Record<string, boolean | null> = {};
+  if (!isApiRecord(raw)) return result;
+  Object.entries(raw).forEach(([key, value]) => {
+    if (!QUESTION_ID_KEY.test(key)) return;
+    const text = String(value).toLowerCase();
+    result[key] = text === "true" ? true : text === "false" ? false : null;
+  });
+  return result;
+}
+
+/** Snapshot maps are keyed by question id ("123"). */
+const QUESTION_ID_KEY = /^[1-9]\d*$/;
+
+/** The one object guard of the training parsers: JSON objects, not arrays. */
+function isApiRecord(value: unknown): value is ApiRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function nonNegativeInt(raw: unknown): number | undefined {
+  if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : undefined;
 }
 
 function extractAlternativesFromRow(row: ApiRecord): QuestionAlternative[] {

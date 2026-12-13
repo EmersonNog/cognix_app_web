@@ -1,47 +1,35 @@
 import type { TrainingSessionState } from "@/src/modules/training/model/training-session-state";
-import type { AttemptResult } from "@/src/modules/training/model/training-types";
+import type { AttemptResult, QuestionItem } from "@/src/modules/training/model/training-types";
 
-export function selectCurrentQuestion(state: TrainingSessionState) {
-  return state.questions[state.currentIndex] ?? null;
+export interface TrainingSessionViewData {
+  currentQuestion: QuestionItem | null;
+  /** Outcome of the question on screen, while its feedback shows. */
+  currentResult: AttemptResult | null;
+  pendingLetter: string | null;
+  confirmedLetter: string | null;
+  /** Every sent answer, by question id (result list). */
+  results: Record<number, AttemptResult>;
 }
 
-export function selectCurrentResult(state: TrainingSessionState): AttemptResult | null {
-  const currentQuestion = selectCurrentQuestion(state);
-  if (!currentQuestion) return null;
-
-  return {
-    question_id: currentQuestion.id,
-    selected_letter: state.selections[currentQuestion.id] ?? "",
-    is_correct: state.isCorrect[currentQuestion.id] ?? null,
-    correct_letter: state.correctLetter[currentQuestion.id] || undefined,
-  };
-}
-
-export function selectTrainingSessionViewData(state: TrainingSessionState) {
-  const currentQuestion = selectCurrentQuestion(state);
-  const currentResult = selectCurrentResult(state);
+export function selectTrainingSessionViewData(state: TrainingSessionState): TrainingSessionViewData {
+  const currentQuestion = state.questions[state.currentIndex] ?? null;
+  const results: Record<number, AttemptResult> = {};
+  state.questions.forEach((question) => {
+    const letter = state.selections[question.id];
+    if (letter === undefined) return;
+    results[question.id] = {
+      question_id: question.id,
+      selected_letter: letter,
+      is_correct: state.isCorrect[question.id] ?? null,
+      correct_letter: state.correctLetter[question.id] || undefined,
+    };
+  });
 
   return {
     currentQuestion,
-    currentResult: state.phase === "feedback" ? currentResult : null,
+    currentResult: currentQuestion && state.phase === "feedback" ? (results[currentQuestion.id] ?? null) : null,
     pendingLetter: currentQuestion ? (state.pending[currentQuestion.id] ?? null) : null,
     confirmedLetter: currentQuestion ? (state.selections[currentQuestion.id] ?? null) : null,
-    totalAnswered: Object.keys(state.selections).length,
-    totalCorrect: Object.values(state.isCorrect).filter((value) => value === true).length,
-    results: buildAttemptResults(state),
+    results,
   };
-}
-
-function buildAttemptResults(state: TrainingSessionState): Record<number, AttemptResult> {
-  return Object.fromEntries(
-    Object.entries(state.selections).map(([questionId]) => [
-      questionId,
-      {
-        question_id: Number(questionId),
-        selected_letter: state.selections[Number(questionId)],
-        is_correct: state.isCorrect[Number(questionId)] ?? null,
-        correct_letter: state.correctLetter[Number(questionId)] || undefined,
-      },
-    ]),
-  ) as Record<number, AttemptResult>;
 }

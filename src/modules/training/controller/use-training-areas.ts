@@ -5,63 +5,73 @@ import type { SubcategoryItem } from "@/src/modules/training/model/training-type
 import { fetchSubcategories, fetchDisciplines } from "@/src/modules/training/model/training-api";
 import { ApiError } from "@/src/lib/api-client";
 
+/** Areas (disciplines) and their subjects with question totals; `reload` after the vestibulares switch. */
 export function useTrainingAreas() {
   const [subcategories, setSubcategories] = useState<SubcategoryItem[]>([]);
   const [disciplines, setDisciplines] = useState<string[]>([]);
-  const [selectedDiscipline, setSelectedDiscipline] = useState<string>("Todas");
   const [search, setSearch] = useState("");
+  /** True until the first load settles; reloads keep the previous data on screen. */
+  const [initialLoading, setInitialLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [locked, setLocked] = useState(false);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     fetchDisciplines()
-      .then((disciplineList) => {
+      .then(async (disciplineList) => {
+        const results = await Promise.all(disciplineList.map((d) => fetchSubcategories(d)));
         if (cancelled) return;
-        const allDisciplines = ["Todas", ...disciplineList];
-        setDisciplines(allDisciplines);
-        return Promise.all(
-          disciplineList.map((d) => fetchSubcategories(d))
-        );
-      })
-      .then((results) => {
-        if (cancelled || !results) return;
+        setDisciplines(disciplineList);
         setSubcategories(results.flat());
+        setFailed(false);
+        setLocked(false);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        if (err instanceof ApiError && err.isSubscriptionRequired) {
-          setLocked(true);
-        } else {
-          setError((err as Error).message ?? "Erro ao carregar.");
-        }
+        if (err instanceof ApiError && err.isSubscriptionRequired) setLocked(true);
+        else setFailed(true);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        setLoading(false);
+        setInitialLoading(false);
       });
-    return () => { cancelled = true; };
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
-  const filtered = subcategories.filter((s) => {
-    const matchesDiscipline =
-      selectedDiscipline === "Todas" || s.discipline === selectedDiscipline;
-    const matchesSearch =
-      !search ||
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.discipline.toLowerCase().includes(search.toLowerCase());
-    return matchesDiscipline && matchesSearch;
-  });
+  function reload() {
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  }
+
+  /** Subjects of one area, filtered by the search box. */
+  function subjectsOf(discipline: string): SubcategoryItem[] {
+    const query = search.trim().toLowerCase();
+    return subcategories.filter(
+      (s) => s.discipline === discipline && (!query || s.name.toLowerCase().includes(query)),
+    );
+  }
+
+  /** Every question of an area, regardless of the search. */
+  function areaTotal(discipline: string): number {
+    return subcategories.filter((s) => s.discipline === discipline).reduce((sum, s) => sum + s.total, 0);
+  }
 
   return {
-    filtered,
     disciplines,
-    selectedDiscipline,
-    setSelectedDiscipline,
+    subcategories,
+    subjectsOf,
+    areaTotal,
     search,
     setSearch,
+    initialLoading,
     loading,
     locked,
-    error,
+    failed,
+    reload,
   };
 }

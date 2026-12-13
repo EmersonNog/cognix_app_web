@@ -3,14 +3,17 @@
 import { useState } from "react";
 
 /** Collapsed "Ver dica" text button that expands the hint inline (training_hint_toggle.dart). */
-export function HintToggle({ tip }: { tip: string }) {
+export function HintToggle({ tip, onOpened }: { tip: string; onOpened?: () => void }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <div>
       <button
         type="button"
         aria-expanded={expanded}
-        onClick={() => setExpanded((v) => !v)}
+        onClick={() => {
+          if (!expanded) onOpened?.();
+          setExpanded(!expanded);
+        }}
         className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-[15px] font-semibold text-foreground transition hover:bg-surface-low"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
