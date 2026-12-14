@@ -19,8 +19,7 @@ export const FAQ_TOPIC_LABEL: Record<FaqTopic, string> = {
 /**
  * Same questions as the app's support screen. The store-only ones (Google Play /
  * App Store existing subscription, restore purchase) become their web
- * subscription equivalents; "Como funciona a Trilha?" is left out because the
- * site has no Trilha yet.
+ * subscription equivalents.
  */
 export const SUPPORT_FAQ_ITEMS: readonly SupportFaqItem[] = [
   {
@@ -69,6 +68,18 @@ export const SUPPORT_FAQ_ITEMS: readonly SupportFaqItem[] = [
       "Se o email não chegar, confira spam, lixo eletrônico e se o endereço digitado está correto.",
   },
   {
+    key: "trilha",
+    topic: "study",
+    question: "Como funciona a Trilha?",
+    answer:
+      "A Trilha organiza cada área do ENEM em blocos e unidades, do básico ao avançado:\n" +
+      "- cada oval é uma rodada de 10 questões da unidade\n" +
+      "- a unidade fica completa quando você responde todas as questões dela\n" +
+      "- no fim de cada bloco há um checkpoint de 10 questões; acertando 7 ou mais, o próximo bloco é liberado\n" +
+      '- toque em "Natureza ▾" no topo para trocar de área\n\n' +
+      "Questões respondidas em outras partes do app também contam para a Trilha.",
+  },
+  {
     key: "metas_de_estudo",
     topic: "study",
     steps: true,
@@ -112,7 +123,7 @@ export const SUPPORT_FAQ_ITEMS: readonly SupportFaqItem[] = [
       "- responder questões ou concluir simulados conta como estudo\n" +
       "- a contagem cresce a cada dia seguido com atividade\n" +
       "- um dia sem atividade interrompe a sequência\n\n" +
-      'Ela aparece no Início, em "Sua semana".',
+      'Ela aparece no Início, em "Sua semana", e no fogo do topo da Trilha.',
   },
 ];
 

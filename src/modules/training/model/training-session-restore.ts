@@ -2,6 +2,7 @@ import {
   fetchAllQuestions,
   fetchQuestionRound,
   fetchQuestionsByIds,
+  fetchTrailRound,
 } from "@/src/modules/training/model/training-api";
 import { readLatestSession, snapshotMode } from "@/src/modules/training/model/session-persistence";
 import type {
@@ -43,6 +44,7 @@ async function loadFreshQuestions(
   subcategory: string,
   setup: TrainingSessionSetup,
 ): Promise<QuestionItem[]> {
+  if (setup.trail) return (await fetchTrailRound(setup.trail, setup.roundSize, discipline, subcategory)).items;
   if (setup.mode === "full") return shuffle(await fetchAllQuestions(discipline, subcategory));
   const round = await fetchQuestionRound(
     discipline,

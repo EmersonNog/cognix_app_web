@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { formatPercent } from "@/src/modules/performance/model/analytics-format";
 import { cx, TONE_BG, type Tone } from "@/src/modules/performance/view/components/performance-parts";
+import { useElementWidth } from "@/src/shared/view/hooks/use-element-width";
 
 const TONE_STROKE: Record<Tone, string> = {
   success: "stroke-success",
@@ -14,20 +15,6 @@ const TONE_STROKE: Record<Tone, string> = {
 };
 
 const CHART_FILL = "fill-[#5B9CF2] dark:fill-[#7FB2FF]";
-
-/** Width of the element in CSS pixels, kept up to date while it resizes. */
-function useElementWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver((entries) => setWidth(entries[0]?.contentRect.width ?? 0));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, width };
-}
 
 const DONUT_SIZE = 132;
 const DONUT_STROKE = DONUT_SIZE * 0.12;

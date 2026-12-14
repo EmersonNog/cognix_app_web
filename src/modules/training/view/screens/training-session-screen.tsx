@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useTrainingSession } from "@/src/modules/training/controller/use-training-session";
 import { trainingDetailHref } from "@/src/modules/training/model/training-routes";
-import type { TrainingSessionMode } from "@/src/modules/training/model/training-types";
+import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
+import { TRAIL_CHECKPOINT_SIZE } from "@/src/modules/trail/model/trail-types";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
 import { QuestionContent } from "@/src/modules/training/view/components/training-session-content";
 import {
@@ -25,24 +26,29 @@ interface Props {
   mode: TrainingSessionMode;
   roundSize: number;
   temas: string[];
+  /** Trail unit or checkpoint; the close button then goes back to the trail. */
+  trail: TrailSessionSource | null;
 }
 
 const EMPTY_MESSAGES: Record<TrainingSessionMode, string> = {
   full: "Nenhuma questão encontrada para esta disciplina.",
   round: "Você já respondeu todas as questões deste assunto.",
   review: "Nenhum erro para revisar.",
+  checkpoint: "Não há questões para este checkpoint agora.",
 };
 
 const RESTORED_MESSAGES: Record<TrainingSessionMode, string> = {
   full: "Simulado restaurado. Continue de onde parou.",
   round: "Rodada restaurada. Continue de onde parou.",
   review: "Revisão restaurada. Continue de onde parou.",
+  checkpoint: "Checkpoint restaurado. Continue de onde parou.",
 };
 
 /** Question session (pages/training/session): statement, cartão-resposta alternatives, hint, actions. */
-export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSize, temas }: Props) {
-  const session = useTrainingSession(disciplina, subcategoria, { mode, roundSize, temas });
-  const detailHref = trainingDetailHref(disciplina, subcategoria);
+export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSize, temas, trail }: Props) {
+  const session = useTrainingSession(disciplina, subcategoria, { mode, roundSize, temas, trail });
+  // Trail sessions return to the trail (app's _close pops back to TrailTab).
+  const detailHref = trail ? "/trilha" : trainingDetailHref(disciplina, subcategoria);
   const [reportOpen, setReportOpen] = useState(false);
   // Question whose report went through: its confirmation shows while it is on screen.
   const [reportedQuestionId, setReportedQuestionId] = useState<number | null>(null);
@@ -90,6 +96,11 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
         results={session.results}
         detailHref={detailHref}
         onRestart={() => void session.restart()}
+        trail={session.trail}
+        checkpointReport={
+          // The app only reports a full 10-question checkpoint; anything else reads as "not saved".
+          session.result.totalQuestions === TRAIL_CHECKPOINT_SIZE ? session.checkpointReport : null
+        }
       />
     );
   }

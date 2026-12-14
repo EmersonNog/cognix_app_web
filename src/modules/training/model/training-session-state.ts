@@ -1,6 +1,7 @@
 import type {
   CompletedSessionResult,
   QuestionItem,
+  TrailSessionSource,
   TrainingSessionMode,
 } from "@/src/modules/training/model/training-types";
 
@@ -18,6 +19,8 @@ export interface TrainingSessionSetup {
   mode: TrainingSessionMode;
   roundSize: number;
   temas: string[];
+  /** Trail unit or checkpoint the questions come from; null for subject training. */
+  trail: TrailSessionSource | null;
 }
 
 /** Answers keyed by question id. */

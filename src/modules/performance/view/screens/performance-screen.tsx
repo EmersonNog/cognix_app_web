@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { auth } from "@/src/lib/firebase";
 import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
@@ -31,7 +30,8 @@ import {
   LearningEvolutionCard,
   OverallAccuracyCard,
 } from "@/src/modules/performance/view/components/performance-summary";
-import { ButtonLink, LoadingBlock, LockIcon, MessageBox, TextAction } from "@/src/shared/view/components/cognix-ui";
+import { LoadingBlock, MessageBox, TextAction } from "@/src/shared/view/components/cognix-ui";
+import { LockedPreview } from "@/src/shared/view/components/locked-preview";
 
 const TABS: readonly { value: PerformanceTab; label: string }[] = [
   { value: "summary", label: "Resumo" },
@@ -70,7 +70,7 @@ export function PerformanceScreen() {
       </div>
 
       {locked || data == null ? (
-        <LockedPreview today={today} />
+        <AnalysisLockedPreview today={today} />
       ) : (
         <PerformanceSections
           data={data}
@@ -269,34 +269,13 @@ function PerformanceSections({
   );
 }
 
-/**
- * Locked state (the app's CognixLockedPreview): the Resumo tab with sample
- * data, blurred and inert, under a lock card. Tapping anywhere on it opens
- * the plans, as the card button does.
- */
-function LockedPreview({ today }: { today: Date }) {
+/** Locked state (the app's CognixLockedPreview): the Resumo tab with sample data, blurred under a lock card. */
+function AnalysisLockedPreview({ today }: { today: Date }) {
   const exam = useStudyExam(auth.currentUser?.uid ?? null)?.exam ?? null;
   const preview = previewAnalytics(today, exam);
   return (
-    <div className="relative">
-      <div aria-hidden inert className="pointer-events-none select-none opacity-50 blur-[5px]">
-        <PerformanceSections data={preview} tab="summary" today={today} onTabChange={() => {}} onMonthChange={() => {}} />
-      </div>
-      <Link href="/assinatura" aria-hidden tabIndex={-1} className="absolute inset-0" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center py-4">
-        <div className="pointer-events-auto mx-5 min-w-0 max-w-[420px] flex-1 rounded-[20px] border border-surface-high bg-surface p-6 text-center">
-          <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-[12px] bg-highlight text-on-highlight">
-            <LockIcon size={22} />
-          </span>
-          <h2 className="mt-4 text-[22px] font-semibold text-foreground">Sua análise completa</h2>
-          <p className="mt-2 text-[15px] leading-[1.4] text-muted">
-            Acompanhe acertos, tempo, autonomia e onde reforçar, dia a dia.
-          </p>
-          <ButtonLink href="/assinatura" block className="mt-5">
-            Ver planos
-          </ButtonLink>
-        </div>
-      </div>
-    </div>
+    <LockedPreview title="Sua análise completa" body="Acompanhe acertos, tempo, autonomia e onde reforçar, dia a dia.">
+      <PerformanceSections data={preview} tab="summary" today={today} onTabChange={() => {}} onMonthChange={() => {}} />
+    </LockedPreview>
   );
 }

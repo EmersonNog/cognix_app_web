@@ -1,3 +1,4 @@
+import { isJsonObject } from "@/src/lib/json";
 import type {
   CompletedSessionResult,
   CompletedSessionReview,
@@ -193,7 +194,7 @@ function parseCompletedReview(
 
 function parseRoundMode(raw: unknown): RoundSessionMode | undefined {
   const value = String(raw ?? "").trim().toLowerCase();
-  return value === "round" || value === "review" ? value : undefined;
+  return value === "round" || value === "review" || value === "checkpoint" ? value : undefined;
 }
 
 function parseNumberRecord(raw: unknown): Record<string, number> {
@@ -230,9 +231,9 @@ function parseCorrectRecord(raw: unknown): Record<string, boolean | null> {
 /** Snapshot maps are keyed by question id ("123"). */
 const QUESTION_ID_KEY = /^[1-9]\d*$/;
 
-/** The one object guard of the training parsers: JSON objects, not arrays. */
+/** JSON objects (src/lib/json.ts), read with the parsers' loose field access. */
 function isApiRecord(value: unknown): value is ApiRecord {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return isJsonObject(value);
 }
 
 function nonNegativeInt(raw: unknown): number | undefined {

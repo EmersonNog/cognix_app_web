@@ -80,10 +80,20 @@ export interface QuestionReportResult {
 
 /**
  * `full` walks every question of the subcategory (simulado); `round` and
- * `review` load one short round from `GET /questions/round` (app's
- * TrainingSessionMode without the trail checkpoint).
+ * `review` load one short round from `GET /questions/round`; `checkpoint` is
+ * a trail checkpoint, 10 mixed questions with a pass mark of 7 (app's
+ * TrainingSessionMode).
  */
-export type TrainingSessionMode = "full" | "round" | "review";
+export type TrainingSessionMode = "full" | "round" | "review" | "checkpoint";
+
+/**
+ * Where a trail session takes its questions from (app's TrainingTrailSource):
+ * one unit round or a checkpoint, both from `/trails/...` instead of a
+ * discipline/subcategory query.
+ */
+export type TrailSessionSource =
+  | { kind: "unit"; slug: string; unitId: string }
+  | { kind: "checkpoint"; slug: string; checkpointId: string };
 
 /** `GET /questions/progress`: questions of a subcategory (or of some temas) and the student's answers. */
 export interface QuestionProgress {

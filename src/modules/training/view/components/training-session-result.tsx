@@ -1,19 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuestionProgress } from "@/src/modules/training/controller/use-question-progress";
+import type { CheckpointReport } from "@/src/modules/training/controller/use-training-session";
 import { SessionActionBar, SessionTopBar } from "@/src/modules/training/view/components/training-session-action-bar";
 import { AnswerBubble } from "@/src/modules/training/view/components/training-session-answer-bubble";
 import { isImageUrl } from "@/src/modules/training/view/components/training-session-content";
 import { GabaritoDialog } from "@/src/modules/training/view/components/training-session-gabarito-dialog";
 import { SessionCloseLink } from "@/src/modules/training/view/components/training-session-header";
+import { useTrailUnitDone } from "@/src/modules/trail/controller/use-trail-unit-done";
+import { TRAIL_CHECKPOINT_PASS_MARK, TRAIL_CHECKPOINT_SIZE } from "@/src/modules/trail/model/trail-types";
 import { Button, ButtonLink, SectionTitle } from "@/src/shared/view/components/cognix-ui";
 import { InlineMarkdown } from "@/src/shared/view/components/inline-markdown";
 import type {
   AttemptResult,
   CompletedSessionResult,
   QuestionItem,
+  TrailSessionSource,
   TrainingSessionMode,
 } from "@/src/modules/training/model/training-types";
 
@@ -63,6 +67,8 @@ export function SessionResult({
   results,
   detailHref,
   onRestart,
+  trail,
+  checkpointReport,
 }: {
   discipline: string;
   subcategory: string;
@@ -76,6 +82,10 @@ export function SessionResult({
   results: Record<number, AttemptResult>;
   detailHref: string;
   onRestart: () => void;
+  /** Trail sessions go back to the trail instead of offering subject rounds. */
+  trail: TrailSessionSource | null;
+  /** Checkpoint score as recorded by the API: undefined while sending, null when not saved. */
+  checkpointReport: CheckpointReport;
 }) {
   const [gabaritoOpen, setGabaritoOpen] = useState(false);
   const outcomes = questions.map((question) => isCorrect[question.id] ?? null);
@@ -86,10 +96,11 @@ export function SessionResult({
         ? `Rodada de ${subcategory}`
         : mode === "review"
           ? `Revisão de ${subcategory}`
-          : `Simulado de ${subcategory}`;
+          : mode === "checkpoint"
+            ? subcategory
+            : `Simulado de ${subcategory}`;
   const perQuestion =
     result.answeredQuestions === 0 ? "—" : formatElapsed(result.elapsedSeconds / result.answeredQuestions);
-
   return (
     // Like the app: close row on top, scrolling content, actions pinned at the bottom.
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
@@ -206,7 +217,14 @@ export function SessionResult({
       </div>
 
       <SessionActionBar variant="result">
-        {mode === "full" ? (
+        {trail ? (
+          <TrailActions
+            trail={trail}
+            correctAnswers={result.correctAnswers}
+            checkpointReport={checkpointReport}
+            onNext={onRestart}
+          />
+        ) : mode === "full" ? (
           <Button block onClick={onRestart}>
             Refazer simulado
           </Button>
@@ -280,5 +298,117 @@ function RoundActions({
         Parar por hoje
       </Link>
     </div>
+  );
+}
+
+/**
+ * Trail results (_TrailActions): the checkpoint verdict, or the next round of
+ * the same unit while it has questions left; always a way back to the trail.
+ */
+function TrailActions({
+  trail,
+  correctAnswers,
+  checkpointReport,
+  onNext,
+}: {
+  trail: TrailSessionSource;
+  correctAnswers: number;
+  checkpointReport: CheckpointReport;
+  onNext: () => void;
+}) {
+  if (trail.kind === "checkpoint") {
+    if (checkpointReport === undefined) {
+      return (
+        <Button block loading>
+          Voltar à trilha
+        </Button>
+      );
+    }
+    const passed = checkpointReport?.passed ?? false;
+    const message =
+      checkpointReport === null
+        ? "Não deu para salvar o resultado agora. Tente de novo mais tarde."
+        : passed
+          ? "Passou! O próximo bloco da trilha foi liberado."
+          : `Para liberar o próximo bloco, acerte ${TRAIL_CHECKPOINT_PASS_MARK} de ${TRAIL_CHECKPOINT_SIZE}. Faltaram ${TRAIL_CHECKPOINT_PASS_MARK - correctAnswers}.`;
+    return (
+      <TrailActionsColumn
+        message={message}
+        primary={
+          <ButtonLink href="/trilha" block>
+            Voltar à trilha
+          </ButtonLink>
+        }
+        secondary={passed ? null : <SecondaryButton onClick={onNext}>Tentar de novo</SecondaryButton>}
+      />
+    );
+  }
+  return <TrailUnitActions slug={trail.slug} unitId={trail.unitId} onNext={onNext} />;
+}
+
+function TrailUnitActions({ slug, unitId, onNext }: { slug: string; unitId: string; onNext: () => void }) {
+  const { loading, unitDone } = useTrailUnitDone(slug, unitId);
+  if (unitDone) {
+    return (
+      <TrailActionsColumn
+        message="Unidade concluída! A próxima já está liberada na trilha."
+        primary={
+          <ButtonLink href="/trilha" block>
+            Voltar à trilha
+          </ButtonLink>
+        }
+        secondary={null}
+      />
+    );
+  }
+  // On a failed call "Próxima rodada" stays: an empty round says so.
+  return (
+    <TrailActionsColumn
+      message={null}
+      primary={
+        <Button block onClick={onNext} disabled={loading}>
+          Próxima rodada
+        </Button>
+      }
+      secondary={
+        <Link
+          href="/trilha"
+          className="flex h-12 items-center justify-center rounded-[14px] text-[15px] font-semibold text-foreground transition hover:bg-surface-low"
+        >
+          Voltar à trilha
+        </Link>
+      }
+    />
+  );
+}
+
+/** _ActionsColumn: optional muted message, primary action, quiet secondary action. */
+function TrailActionsColumn({
+  message,
+  primary,
+  secondary,
+}: {
+  message: string | null;
+  primary: ReactNode;
+  secondary: ReactNode;
+}) {
+  return (
+    <div className="grid gap-1">
+      {message && <p className="mb-3 text-[15px] leading-[1.4] text-muted">{message}</p>}
+      {primary}
+      {secondary}
+    </div>
+  );
+}
+
+function SecondaryButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-12 items-center justify-center rounded-[14px] text-[15px] font-semibold text-foreground transition hover:bg-surface-low"
+    >
+      {children}
+    </button>
   );
 }

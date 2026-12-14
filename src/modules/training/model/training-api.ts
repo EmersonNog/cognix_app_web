@@ -17,6 +17,7 @@ import type {
   QuestionTemaItem,
   QuestionsPage,
   SubcategoryItem,
+  TrailSessionSource,
 } from "@/src/modules/training/model/training-types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -137,6 +138,24 @@ export function fetchQuestionRound(
   return api
     .get<ApiRecord>(`/questions/round?${params}`)
     .then((res) => parseQuestionRound(res, { mode, size, discipline, subcategory }));
+}
+
+/**
+ * One trail round (app's loadTrailQuestionRound): `size` unanswered questions
+ * of a unit, or the block's 10-question checkpoint. The round is the whole session.
+ */
+export function fetchTrailRound(
+  source: TrailSessionSource,
+  size: number,
+  discipline: string,
+  subcategory: string,
+): Promise<QuestionRound> {
+  const slug = encodeURIComponent(source.slug);
+  const path =
+    source.kind === "checkpoint"
+      ? `/trails/${slug}/checkpoints/${encodeURIComponent(source.checkpointId)}/round`
+      : `/trails/${slug}/units/${encodeURIComponent(source.unitId)}/round?${new URLSearchParams({ size: String(size) })}`;
+  return api.get<ApiRecord>(path).then((res) => parseQuestionRound(res, { mode: "new", size, discipline, subcategory }));
 }
 
 export function submitAttempt(payload: AttemptPayload): Promise<AttemptResult> {

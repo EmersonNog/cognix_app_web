@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
+  DEFAULT_ROUND_SIZE,
   parseRoundSizeParam,
   parseSessionModeParam,
   parseTemasParam,
+  parseTrailSourceParams,
 } from "@/src/modules/training/model/training-routes";
 import { SessaoPageClient } from "./sessao-page-client";
 
@@ -18,6 +20,9 @@ export default async function SessaoPage({
     modo?: string;
     tamanho?: string;
     assunto?: string | string[];
+    trilha?: string;
+    unidade?: string;
+    checkpoint?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -26,14 +31,19 @@ export default async function SessaoPage({
 
   if (!disciplina || !subcategoria) redirect("/treino");
 
-  const mode = parseSessionModeParam(params.modo);
+  const trail = parseTrailSourceParams(params);
+  // A trail unit is a round, a trail checkpoint its own mode; both use the app's default size.
+  const mode = trail ? (trail.kind === "checkpoint" ? "checkpoint" : "round") : parseSessionModeParam(params.modo);
+  if (!trail && mode === "checkpoint") redirect("/trilha");
+
   return (
     <SessaoPageClient
       disciplina={disciplina}
       subcategoria={subcategoria}
       mode={mode}
-      roundSize={parseRoundSizeParam(params.tamanho)}
-      temas={mode === "full" ? [] : parseTemasParam(params.assunto)}
+      roundSize={trail ? DEFAULT_ROUND_SIZE : parseRoundSizeParam(params.tamanho)}
+      temas={mode === "full" || trail ? [] : parseTemasParam(params.assunto)}
+      trail={trail}
     />
   );
 }

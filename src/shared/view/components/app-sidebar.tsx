@@ -26,7 +26,7 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-/** The five sections, same order on the sidebar and on the phone tab bar. */
+/** The main sections, same order on the sidebar and on the phone tab bar (Trilha second, as in the app). */
 const MAIN_ITEMS: NavItem[] = [
   {
     href: "/dashboard",
@@ -35,6 +35,18 @@ const MAIN_ITEMS: NavItem[] = [
       <Icon>
         <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
         <polyline points="9 22 9 12 15 12 15 22" />
+      </Icon>
+    ),
+  },
+  {
+    href: "/trilha",
+    label: "Trilha",
+    icon: (
+      // Icons.route_outlined: two stops joined by a winding path.
+      <Icon>
+        <circle cx="6" cy="19" r="3" />
+        <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+        <circle cx="18" cy="5" r="3" />
       </Icon>
     ),
   },
@@ -242,7 +254,8 @@ export function AppSidebar({ user, showTabBar }: { user: User; showTabBar: boole
       {showTabBar && (
         <nav
           aria-label="Seções"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+          data-tab-bar
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {MAIN_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);

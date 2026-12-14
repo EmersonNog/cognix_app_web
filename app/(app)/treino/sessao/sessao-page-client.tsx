@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { TrainingSessionMode } from "@/src/modules/training/model/training-types";
+import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 
 const TrainingSessionScreen = dynamic(
   () =>
@@ -17,11 +17,13 @@ interface Props {
   mode: TrainingSessionMode;
   roundSize: number;
   temas: string[];
+  trail: TrailSessionSource | null;
 }
 
-export function SessaoPageClient({ disciplina, subcategoria, mode, roundSize, temas }: Props) {
-  // A new subject or mode is a new session, not an update of the current one.
-  const sessionKey = [disciplina, subcategoria, mode, roundSize, ...temas].join("\u0000");
+export function SessaoPageClient({ disciplina, subcategoria, mode, roundSize, temas, trail }: Props) {
+  // A new subject, mode or trail item is a new session, not an update of the current one.
+  const trailKey = trail ? [trail.slug, trail.kind === "unit" ? trail.unitId : trail.checkpointId] : [];
+  const sessionKey = [disciplina, subcategoria, mode, roundSize, ...temas, ...trailKey].join("\u0000");
   return (
     <TrainingSessionScreen
       key={sessionKey}
@@ -30,6 +32,7 @@ export function SessaoPageClient({ disciplina, subcategoria, mode, roundSize, te
       mode={mode}
       roundSize={roundSize}
       temas={temas}
+      trail={trail}
     />
   );
 }

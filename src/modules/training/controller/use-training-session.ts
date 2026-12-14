@@ -20,6 +20,14 @@ import {
   type TrainingSessionSetup,
 } from "@/src/modules/training/model/training-session-state";
 import type { QuestionReportReason, TrainingSessionSnapshot } from "@/src/modules/training/model/training-types";
+import { postTrailCheckpointResult } from "@/src/modules/trail/model/trail-api";
+import { TRAIL_CHECKPOINT_SIZE, type TrailCheckpointResult } from "@/src/modules/trail/model/trail-types";
+
+/**
+ * Score report of a finished trail checkpoint (app's checkpointResult):
+ * undefined while it is on its way, null when the API refused or failed.
+ */
+export type CheckpointReport = TrailCheckpointResult | null | undefined;
 
 /** Delay before an in-progress snapshot goes to the server (the local copy is immediate). */
 const REMOTE_SAVE_DELAY_MS = 2000;
@@ -33,6 +41,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
   const pendingRemote = useRef<TrainingSessionSnapshot | null>(null);
   const finishSave = useRef<Promise<void> | null>(null);
   const savedRevision = useRef(0);
+  const [checkpointReport, setCheckpointReport] = useState<CheckpointReport>(undefined);
 
   useEffect(() => {
     if (!discipline || !subcategory) return;
@@ -68,6 +77,14 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     if (snapshot.completed) {
       pendingRemote.current = null;
       finishSave.current = saveRemoteSession(snapshot);
+      // A finished trail checkpoint reports its score (app's _submitCheckpointResultForState).
+      const trail = state.trail;
+      if (trail?.kind === "checkpoint" && snapshot.result.totalQuestions === TRAIL_CHECKPOINT_SIZE) {
+        postTrailCheckpointResult(trail.slug, trail.checkpointId, snapshot.result.correctAnswers, TRAIL_CHECKPOINT_SIZE).then(
+          (result) => setCheckpointReport(result),
+          () => setCheckpointReport(null),
+        );
+      }
       return;
     }
     pendingRemote.current = snapshot;
@@ -178,8 +195,14 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = null;
     pendingRemote.current = null;
-    const setup: TrainingSessionSetup = { mode: state.mode, roundSize: state.roundSize, temas: state.temas };
+    const setup: TrainingSessionSetup = {
+      mode: state.mode,
+      roundSize: state.roundSize,
+      temas: state.temas,
+      trail: state.trail,
+    };
     dispatch({ type: "LOADING", setup });
+    setCheckpointReport(undefined);
     // The finished session may still be on its way to the server.
     await finishSave.current;
     finishSave.current = null;
@@ -220,5 +243,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     togglePause,
     reportCurrentQuestion,
     restart,
+    trail: state.trail,
+    checkpointReport,
   };
 }

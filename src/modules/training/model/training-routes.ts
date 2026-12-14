@@ -1,4 +1,4 @@
-import type { TrainingSessionMode } from "@/src/modules/training/model/training-types";
+import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 
 /** Round sizes offered on the subject page (app's TrainingSessionMode.roundSizes). */
 export const ROUND_SIZES = [5, 10, 20] as const;
@@ -9,6 +9,7 @@ const MODE_PARAMS: Record<TrainingSessionMode, string> = {
   full: "simulado",
   round: "rodada",
   review: "revisao",
+  checkpoint: "checkpoint",
 };
 
 /** Missing or unknown `?modo=` is the full simulado (old links). */
@@ -16,7 +17,47 @@ export function parseSessionModeParam(raw: string | undefined): TrainingSessionM
   const value = raw?.trim().toLowerCase();
   if (value === MODE_PARAMS.round) return "round";
   if (value === MODE_PARAMS.review) return "review";
+  if (value === MODE_PARAMS.checkpoint) return "checkpoint";
   return "full";
+}
+
+/** `?trilha=&unidade=` or `?trilha=&checkpoint=`: a trail session; null otherwise. */
+export function parseTrailSourceParams(params: {
+  trilha?: string;
+  unidade?: string;
+  checkpoint?: string;
+}): TrailSessionSource | null {
+  const slug = params.trilha?.trim();
+  if (!slug) return null;
+  const checkpointId = params.checkpoint?.trim();
+  if (checkpointId) return { kind: "checkpoint", slug, checkpointId };
+  const unitId = params.unidade?.trim();
+  return unitId ? { kind: "unit", slug, unitId } : null;
+}
+
+/**
+ * A trail session (app's _openSession from TrailTab): the area name is the
+ * discipline and the unit title (or "Checkpoint N, Área") the subcategory,
+ * so `/sessions` and `/attempts` get the same values as from the app.
+ */
+export function trailSessionHref({
+  discipline,
+  subcategory,
+  source,
+}: {
+  discipline: string;
+  subcategory: string;
+  source: TrailSessionSource;
+}): string {
+  const params = new URLSearchParams({ disciplina: discipline, subcategoria: subcategory, trilha: source.slug });
+  if (source.kind === "checkpoint") {
+    params.set("modo", MODE_PARAMS.checkpoint);
+    params.set("checkpoint", source.checkpointId);
+  } else {
+    params.set("modo", MODE_PARAMS.round);
+    params.set("unidade", source.unitId);
+  }
+  return `/treino/sessao?${params}`;
 }
 
 export function parseRoundSizeParam(raw: string | undefined): number {
