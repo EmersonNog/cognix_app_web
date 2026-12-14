@@ -30,16 +30,16 @@ interface Props {
 
 /**
  * Subject page (training_detail_screen.dart): cover banner, the student's
- * numbers, the round launcher and the assunto picker when the matéria has
- * at least two assuntos and ten or more questions.
+ * numbers, the round launcher and visible assunto information; multiple
+ * assuntos can be filtered when there are enough questions.
  */
 export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
   const uid = auth.currentUser?.uid ?? null;
   const examCheck = useStudyExam(uid);
   const detail = useTrainingDetail(disciplina, subcategoria, examCheck !== null || uid === null);
-  const canPickTemas =
-    detail.temas.length > 1 &&
-    detail.temas.reduce((total, tema) => total + tema.total, 0) >= 10;
+  const totalTemaQuestions = detail.temas.reduce((total, tema) => total + tema.total, 0);
+  const canPickTemas = detail.temas.length > 1 && totalTemaQuestions >= 10;
+  const showTemaInfo = detail.temas.length === 1 || canPickTemas;
   const sessionHref = (mode: TrainingSessionMode) =>
     trainingSessionHref({
       discipline: disciplina,
@@ -77,8 +77,8 @@ export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
       />
 
       <div className="mt-6 grid gap-6">
-        {/* Show assunto filters only when there are multiple choices and enough questions. */}
-        {canPickTemas && (
+        {/* One assunto stays visible as information; multiple options stay selectable when useful. */}
+        {showTemaInfo && (
           <TemaPicker
             temas={detail.temas}
             chosen={detail.chosenTemas}

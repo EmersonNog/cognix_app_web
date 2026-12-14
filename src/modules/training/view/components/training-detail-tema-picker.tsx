@@ -6,9 +6,9 @@ import { Button } from "@/src/shared/view/components/cognix-ui";
 import { Dialog } from "@/src/shared/view/components/dialog";
 
 /**
- * "Assunto" row of a matéria (training_detail_tema_picker.dart): the
- * chosen assuntos, or all of them; opens the list. Disabled while a round of
- * other assuntos is in progress.
+ * "Assunto" row of a matéria (training_detail_tema_picker.dart): shows the
+ * sole assunto as read-only, or opens the multi-assunto list. Disabled while
+ * a round of other assuntos is in progress.
  */
 export function TemaPicker({
   temas,
@@ -23,21 +23,24 @@ export function TemaPicker({
   onChange: (temas: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const singleTema = temas.length === 1 ? temas[0] : null;
   const questionCount = temas.filter((t) => chosen.includes(t.name)).reduce((sum, t) => sum + t.total, 0);
-  const title = chosen.length === 0 ? "Todos os assuntos" : chosen.length === 1 ? chosen[0] : `${chosen.length} assuntos`;
-  const caption = locked
-    ? "Termine a rodada em andamento para trocar"
-    : chosen.length === 0
-      ? "Toque para escolher um ou mais assuntos"
-      : [chosen.length > 1 ? chosen.join(" · ") : null, `${questionCount} questões`].filter(Boolean).join("\n");
+  const title = singleTema?.name ?? (chosen.length === 0 ? "Todos os assuntos" : chosen.length === 1 ? chosen[0] : `${chosen.length} assuntos`);
+  const caption = singleTema
+    ? `${singleTema.total} questões · único assunto disponível`
+    : locked
+      ? "Termine a rodada em andamento para trocar"
+      : chosen.length === 0
+        ? "Toque para escolher um ou mais assuntos"
+        : [chosen.length > 1 ? chosen.join(" · ") : null, `${questionCount} questões`].filter(Boolean).join("\n");
 
   return (
     <>
       <button
         type="button"
-        disabled={locked}
+        disabled={locked || singleTema !== null}
         onClick={() => setOpen(true)}
-        aria-label={`Assuntos: ${chosen.length === 0 ? "todos os assuntos" : chosen.join(", ")}`}
+        aria-label={singleTema ? `Assunto único: ${singleTema.name}, ${singleTema.total} questões` : `Assuntos: ${chosen.length === 0 ? "todos os assuntos" : chosen.join(", ")}`}
         className="flex w-full items-center gap-3 rounded-[14px] bg-surface-container py-3 pl-4 pr-3 text-left transition enabled:hover:brightness-[0.98] disabled:cursor-not-allowed"
       >
         <span className="min-w-0 flex-1">
@@ -47,7 +50,7 @@ export function TemaPicker({
             {caption}
           </span>
         </span>
-        {!locked && (
+        {!locked && singleTema === null && (
           <svg className="shrink-0 text-foreground" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <polyline points="6 9 12 15 18 9" />
           </svg>
