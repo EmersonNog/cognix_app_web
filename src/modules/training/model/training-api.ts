@@ -117,7 +117,7 @@ export function fetchQuestionProgress(
     .then(parseQuestionProgress);
 }
 
-/** Assuntos of a subcategory with the student's progress in each, biggest first (OAB). */
+/** Assuntos of a subcategory with the student's progress in each, biggest first. */
 export function fetchQuestionTemas(discipline: string, subcategory: string): Promise<QuestionTemaItem[]> {
   return api
     .get<ApiRecord>(`/questions/temas?${subcategoryQuery(discipline, subcategory, [])}`)

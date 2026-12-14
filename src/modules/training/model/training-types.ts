@@ -103,7 +103,7 @@ export interface QuestionProgress {
   wrong: number;
 }
 
-/** One assunto (tema) inside a subcategory, with the student's progress (OAB). */
+/** One assunto (tema) inside a subcategory, with the student's progress. */
 export interface QuestionTemaItem {
   name: string;
   total: number;
@@ -140,7 +140,7 @@ interface TrainingSessionSnapshotBase {
   /** Omitted for the full simulado (a missing mode means full). */
   mode?: RoundSessionMode;
   roundSize?: number;
-  /** Assuntos a round was narrowed to (OAB); omitted = the whole subcategory. */
+  /** Assuntos a round was narrowed to; omitted = the whole subcategory. */
   temas?: string[];
 }
 
