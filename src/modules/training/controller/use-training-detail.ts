@@ -25,10 +25,10 @@ export interface TrainingRoundOverview {
 
 /**
  * Subject page (training_detail_screen.dart): progress of the subcategory,
- * the round/review waiting in the saved session, and for OAB the assuntos.
- * `ready` waits for the student's exam, which decides whether assuntos exist.
+ * the round/review waiting in the saved session and its assuntos.
+ * `ready` waits for the student's exam, which decides the question bank.
  */
-export function useTrainingDetail(discipline: string, subcategory: string, hasTemas: boolean, ready: boolean) {
+export function useTrainingDetail(discipline: string, subcategory: string, ready: boolean) {
   const [roundSize, setRoundSize] = useState(DEFAULT_ROUND_SIZE);
   const [request, setRequest] = useState<{ temas: string[]; key: number }>({ temas: [], key: 0 });
   const [loaded, setLoaded] = useState<{
@@ -48,9 +48,7 @@ export function useTrainingDetail(discipline: string, subcategory: string, hasTe
       const mode = snapshot && !snapshot.completed ? snapshotMode(snapshot) : "full";
       const activeMode = mode === "full" ? null : mode;
       const chosenTemas = activeMode ? (snapshot?.temas ?? []) : request.temas;
-      const temasPromise = hasTemas
-        ? fetchQuestionTemas(discipline, subcategory).catch(() => null)
-        : Promise.resolve(null);
+      const temasPromise = fetchQuestionTemas(discipline, subcategory).catch(() => null);
       const progress = await fetchQuestionProgress(discipline, subcategory, chosenTemas).catch(() => null);
       const temas = await temasPromise;
       if (cancelled) return;
@@ -65,7 +63,7 @@ export function useTrainingDetail(discipline: string, subcategory: string, hasTe
     return () => {
       cancelled = true;
     };
-  }, [ready, discipline, subcategory, hasTemas, request]);
+  }, [ready, discipline, subcategory, request]);
 
   // "N questões disponíveis" and "N questões na área".
   useEffect(() => {

@@ -6,7 +6,7 @@ import { Button } from "@/src/shared/view/components/cognix-ui";
 import { Dialog } from "@/src/shared/view/components/dialog";
 
 /**
- * "Assunto" row of a matéria (OAB, training_detail_tema_picker.dart): the
+ * "Assunto" row of a matéria (training_detail_tema_picker.dart): the
  * chosen assuntos, or all of them; opens the list. Disabled while a round of
  * other assuntos is in progress.
  */

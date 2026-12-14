@@ -36,9 +36,7 @@ interface Props {
 export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
   const uid = auth.currentUser?.uid ?? null;
   const examCheck = useStudyExam(uid);
-  // OAB studies by matéria, and inside it by assunto.
-  const hasTemas = examCheck?.exam === "oab";
-  const detail = useTrainingDetail(disciplina, subcategoria, hasTemas, examCheck !== null || uid === null);
+  const detail = useTrainingDetail(disciplina, subcategoria, examCheck !== null || uid === null);
   const sessionHref = (mode: TrainingSessionMode) =>
     trainingSessionHref({
       discipline: disciplina,
@@ -76,7 +74,8 @@ export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
       />
 
       <div className="mt-6 grid gap-6">
-        {hasTemas && detail.temas.length > 0 && (
+        {/* Every exam narrows by assunto, as long as the matéria has more than one. */}
+        {detail.temas.length > 1 && (
           <TemaPicker
             temas={detail.temas}
             chosen={detail.chosenTemas}
