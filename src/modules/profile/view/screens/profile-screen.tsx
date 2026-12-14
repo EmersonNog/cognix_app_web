@@ -6,7 +6,8 @@ import { signOut } from "firebase/auth";
 import { auth } from "@/src/lib/firebase";
 import { AvatarSelectError, useProfile } from "@/src/modules/profile/controller/use-profile";
 import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
-import { EXAM_LABELS } from "@/src/modules/exam/model/exam-types";
+import { EXAM_LABELS, isSubjectBased, type StudyExam } from "@/src/modules/exam/model/exam-types";
+import { UserAvatar } from "@/src/shared/view/components/user-avatar";
 import { Spinner } from "@/src/shared/view/components/spinner";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
@@ -109,37 +110,21 @@ function recentRhythm(recentIndex: number, ready: boolean) {
 // ── Avatar ─────────────────────────────────────────────────────────────────────
 
 function AvatarImage({ seed, size = 84 }: { seed: string; size?: number }) {
-  const [failed, setFailed] = useState(false);
-  const initial = (seed[0] ?? "?").toUpperCase();
-
   return (
     <span
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-border bg-surface-low"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-border"
     >
-      {failed ? (
-        <span style={{ fontSize: size * 0.38 }} className="font-semibold text-foreground">
-          {initial}
-        </span>
-      ) : (
-        <img
-          src={`https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(seed)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc`}
-          alt=""
-          width={size}
-          height={size}
-          className="h-full w-full object-cover"
-          onError={() => setFailed(true)}
-        />
-      )}
+      <UserAvatar seed={seed} size={size} className="h-full w-full" />
     </span>
   );
 }
 
+/** Icons.monetization_on in the app's coin gold (#E8B100). */
 function CoinIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M14.5 9.5c-.4-.9-1.4-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2.1-.6-2.5-1.5M12 6.5V8M12 16v1.5" />
+    <svg className="shrink-0 text-[#E8B100]" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.67 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.68-2.4 1.64 0 .84.65 1.39 2.67 1.91s4.18 1.39 4.18 3.91c-.01 1.83-1.38 2.83-3.12 3.16z" />
     </svg>
   );
 }
@@ -219,7 +204,7 @@ export function ProfileScreen() {
       </Section>
 
       <Section>
-        <DisciplinesBlock data={data} />
+        <DisciplinesBlock data={data} exam={examCheck?.exam ?? "enem"} />
       </Section>
 
       <Section>
@@ -281,10 +266,6 @@ function ScoreBlock({ data }: { data: ProfileScoreData }) {
   const scoreLabel = Number.isInteger(score) ? score.toFixed(0) : score.toFixed(1).replace(".", ",");
   const sessions = data.completedSessions ?? 0;
   const questions = data.questionsAnswered ?? 0;
-  const coveragePercent = (data.questionBankTotal ?? 0) > 0
-    ? Math.round(((data.uniqueQuestionsAnswered ?? 0) / data.questionBankTotal) * 100)
-    : 0;
-  const streak = data.currentStreakDays ?? 0;
 
   return (
     <div>
@@ -292,7 +273,7 @@ function ScoreBlock({ data }: { data: ProfileScoreData }) {
         <span className="text-[56px] font-semibold leading-none tabular-nums text-foreground">{scoreLabel}</span>
         <span className="text-[16px] text-muted">de 100 no score</span>
       </div>
-      <ProgressBar value={score} tone="ink" className="mt-4" />
+      <ProgressBar value={score} className="mt-4" />
       <p className="mt-3 text-[15px] font-semibold text-foreground">
         {nextLevelMessage(data.nextLevel, data.pointsToNextLevel ?? 0)}
       </p>
@@ -302,16 +283,11 @@ function ScoreBlock({ data }: { data: ProfileScoreData }) {
         {sessions === 1 ? "1 simulado concluído" : `${sessions} simulados concluídos`}.
       </p>
 
-      <div className="mt-7 grid gap-6">
+      <div className="mt-7">
         <StatRow>
           <Stat value={questions.toLocaleString("pt-BR")} label="questões" />
           <Stat value={formatStudyTime(data.totalStudySeconds ?? 0)} label="de estudo" />
           <Stat value={questions === 0 ? "–" : `${Math.round(data.accuracyPercent ?? 0)}%`} label="de acerto" />
-        </StatRow>
-        <StatRow>
-          <Stat value={`${coveragePercent}%`} label="do banco visto" />
-          <Stat value={sessions.toLocaleString("pt-BR")} label={sessions === 1 ? "sessão" : "sessões"} />
-          <Stat value={streak} label={streak === 1 ? "dia seguido" : "dias seguidos"} />
         </StatRow>
       </div>
     </div>
@@ -336,22 +312,46 @@ function RhythmBlock({ data }: { data: ProfileScoreData }) {
 
 const DISCIPLINES_COLLAPSED = 4;
 
-function DisciplinesBlock({ data }: { data: ProfileScoreData }) {
+/** ENEM areas in display order, matched loosely against API names (profile_format.dart). */
+const PROFILE_AREAS = ["Linguagens", "Ciências Humanas", "Ciências da Natureza", "Matemática"] as const;
+
+function profileAreaOf(discipline: string): string | null {
+  const value = normalize(discipline);
+  if (value.startsWith("linguagens")) return PROFILE_AREAS[0];
+  if (value.startsWith("ciencias humanas")) return PROFILE_AREAS[1];
+  if (value.startsWith("ciencias da natureza")) return PROFILE_AREAS[2];
+  if (value.startsWith("matematica")) return PROFILE_AREAS[3];
+  return null;
+}
+
+/** OAB/Revalida/Residência list subjects; ENEM and Medicina list the 4 areas, zeros included (_Areas). */
+function disciplineRows(data: ProfileScoreData, exam: StudyExam): { name: string; count: number }[] {
+  const items = data.questionsByDiscipline ?? [];
+  if (isSubjectBased(exam)) return items.map((item) => ({ name: item.discipline, count: item.count }));
+  const counts = new Map<string, number>(PROFILE_AREAS.map((area) => [area, 0]));
+  for (const item of items) {
+    const area = profileAreaOf(item.discipline);
+    if (area) counts.set(area, (counts.get(area) ?? 0) + item.count);
+  }
+  return [...counts].map(([name, count]) => ({ name, count }));
+}
+
+function DisciplinesBlock({ data, exam }: { data: ProfileScoreData; exam: StudyExam }) {
   const [showAll, setShowAll] = useState(false);
-  const rows = data.questionsByDiscipline ?? [];
+  const rows = disciplineRows(data, exam);
   const hidden = showAll ? 0 : Math.max(0, rows.length - DISCIPLINES_COLLAPSED);
   const visible = rows.slice(0, rows.length - hidden);
 
   return (
     <div>
-      <SectionTitle title="Questões por matéria" />
+      <SectionTitle title={isSubjectBased(exam) ? "Questões por matéria" : "Questões por área"} />
       {rows.length === 0 ? (
         <p className="py-2 text-[15px] text-muted">Nenhuma questão respondida ainda.</p>
       ) : (
         <ul className="divide-y divide-border">
           {visible.map((row) => (
-            <li key={row.discipline} className="flex items-center justify-between gap-4 py-3.5">
-              <span className="min-w-0 text-[16px] font-semibold text-foreground">{row.discipline}</span>
+            <li key={row.name} className="flex items-center justify-between gap-4 py-3.5">
+              <span className="min-w-0 text-[16px] font-semibold text-foreground">{row.name}</span>
               <span className={`text-[16px] font-semibold tabular-nums ${row.count === 0 ? "text-muted" : "text-foreground"}`}>
                 {row.count.toLocaleString("pt-BR")}
               </span>

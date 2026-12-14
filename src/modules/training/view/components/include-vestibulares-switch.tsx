@@ -26,9 +26,10 @@ export function IncludeVestibularesSwitch({
         onClick={onToggle}
         className="flex w-full items-center gap-4 rounded-[14px] border border-border py-3 pl-4 pr-3 text-left transition hover:bg-surface-low disabled:cursor-wait"
       >
+        {/* CognixIconTile: lime when on, quiet outline (neutral tone) when off. */}
         <span
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] transition-colors ${
-            enabled ? "bg-highlight text-on-highlight" : "bg-surface-container text-foreground"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border-[1.5px] transition-colors ${
+            enabled ? "border-transparent bg-highlight text-on-highlight" : "border-surface-high text-foreground"
           }`}
           aria-hidden
         >

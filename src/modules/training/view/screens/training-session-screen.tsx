@@ -15,6 +15,7 @@ import { HintToggle } from "@/src/modules/training/view/components/training-sess
 import { ReportQuestionDialog } from "@/src/modules/training/view/components/training-session-report-dialog";
 import { SessionResult } from "@/src/modules/training/view/components/training-session-result";
 import { SessionTimer } from "@/src/modules/training/view/components/training-session-timer";
+import { SessionActionBar, SessionTopBar } from "@/src/modules/training/view/components/training-session-action-bar";
 import { Button, LoadingBlock, MessageBox } from "@/src/shared/view/components/cognix-ui";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 
@@ -56,7 +57,15 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
   }
 
   if (session.phase === "error" || session.phase === "empty") {
-    if (session.locked) return <LockedContent />;
+    // Full screen (no tab bar): the close button stays the way back.
+    if (session.locked) {
+      return (
+        <div className="mx-auto w-full max-w-2xl">
+          <CloseBar href={detailHref} />
+          <LockedContent />
+        </div>
+      );
+    }
     return (
       <div className="mx-auto max-w-2xl">
         <CloseBar href={detailHref} />
@@ -96,36 +105,25 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
   // Which letter is "active" on-screen
   const activeLetter = inFeedback ? session.confirmedLetter : pending;
   const isLast = session.currentIndex >= total - 1;
-  const caption = [disciplina, subcategoria !== disciplina ? subcategoria : null, q.year ? `Ano ${q.year}` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const source = q.source?.trim() ?? "";
   const tip = q.tip?.trim() ?? "";
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <SessionHeader
-        currentIndex={session.currentIndex}
-        total={total}
-        closeHref={detailHref}
-        actions={
-          <>
-            <SessionTimer clock={session.clock} disabled={isSubmitting} onToggle={session.togglePause} />
-            <SessionReportButton onClick={() => setReportOpen(true)} />
-          </>
-        }
-      />
-
-      {session.restoredNotice && (
-        <div className="mt-2">
-          <MessageBox type="success">{RESTORED_MESSAGES[session.mode]}</MessageBox>
-        </div>
-      )}
-
-      {reportedQuestionId === q.id && (
-        <div className="mt-2">
-          <MessageBox type="success">Reporte enviado. Obrigado por ajudar a revisar essa questão.</MessageBox>
-        </div>
-      )}
+    // Column filling the viewport: header pinned on top, content scrolling, actions pinned below.
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+      <SessionTopBar>
+        <SessionHeader
+          currentIndex={session.currentIndex}
+          total={total}
+          closeHref={detailHref}
+          actions={
+            <>
+              <SessionTimer clock={session.clock} disabled={isSubmitting} onToggle={session.togglePause} />
+              <SessionReportButton onClick={() => setReportOpen(true)} />
+            </>
+          }
+        />
+      </SessionTopBar>
 
       {reportOpen && (
         <ReportQuestionDialog
@@ -138,81 +136,101 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
         />
       )}
 
-      <div className="mt-3">
-        <p className="mb-2 truncate text-[13px] text-muted">{caption}</p>
+      {/* App's ListView padding: 12 on top, 24 below the last item. */}
+      <div className="flex-1 pb-6 pt-3">
+        {session.restoredNotice && (
+          <div className="mb-3">
+            <MessageBox type="success">{RESTORED_MESSAGES[session.mode]}</MessageBox>
+          </div>
+        )}
+
+        {reportedQuestionId === q.id && (
+          <div className="mb-3">
+            <MessageBox type="success">Reporte enviado. Obrigado por ajudar a revisar essa questão.</MessageBox>
+          </div>
+        )}
+
+        {/* Like the app (TrainingSessionQuestionCard): one muted line, the discipline only. */}
+        <p className="mb-2 truncate text-[13px] text-muted">{disciplina}</p>
         <QuestionContent content={q.statement} />
         {q.alternativesIntroduction?.trim() && (
           <div className="mt-3">
             <QuestionContent content={q.alternativesIntroduction} emphasis />
           </div>
         )}
-      </div>
 
-      <div role="radiogroup" aria-label="Alternativas" className="mt-5 grid gap-2">
-        {(q.alternatives ?? []).map((alt) => {
-          const selected = activeLetter === alt.letter;
-          let state: AnswerOptionState = selected ? "selected" : "default";
-          if (inFeedback && result) {
-            if (selected && result.is_correct === true) state = "correct";
-            else if (selected && result.is_correct === false) state = "wrong";
-            else if (result.is_correct === false && alt.letter === result.correct_letter) state = "correct";
-          }
-          return (
-            <AnswerOption
-              key={alt.letter}
-              letter={alt.letter}
-              text={alt.text}
-              fileUrl={alt.fileUrl}
-              state={state}
-              selected={selected}
-              locked={inFeedback || isSubmitting}
-              onSelect={() => session.selectOption(alt.letter)}
-            />
-          );
-        })}
-      </div>
-
-      {tip && (
-        <div className="mt-3">
-          <HintToggle key={q.id} tip={tip} onOpened={session.markHintOpened} />
+        <div role="radiogroup" aria-label="Alternativas" className="mt-4">
+          {(q.alternatives ?? []).map((alt) => {
+            const selected = activeLetter === alt.letter;
+            let state: AnswerOptionState = selected ? "selected" : "default";
+            if (inFeedback && result) {
+              if (selected && result.is_correct === true) state = "correct";
+              else if (selected && result.is_correct === false) state = "wrong";
+              else if (result.is_correct === false && alt.letter === result.correct_letter) state = "correct";
+            }
+            return (
+              <AnswerOption
+                key={alt.letter}
+                letter={alt.letter}
+                text={alt.text}
+                fileUrl={alt.fileUrl}
+                state={state}
+                selected={selected}
+                locked={inFeedback || isSubmitting}
+                onSelect={() => session.selectOption(alt.letter)}
+              />
+            );
+          })}
         </div>
-      )}
 
-      {session.submitFailed && (
-        <div className="mt-4">
-          <MessageBox type="error">Não foi possível salvar sua resposta. Tente novamente.</MessageBox>
-        </div>
-      )}
+        {/* training_question_source.dart: discreet credit, 11px muted, 10 above. */}
+        {source && <p className="mt-2.5 text-[11px] leading-[1.3] text-muted">Fonte: {source}</p>}
 
-      <div className="mt-6 flex gap-3 pb-4">
-        {session.currentIndex > 0 && (
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={session.prev}
-            disabled={isSubmitting}
-            aria-label="Questão anterior"
-            title="Questão anterior"
-          >
-            <svg className="shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </svg>
-          </Button>
+        {tip && (
+          <div className="mt-2">
+            <HintToggle key={q.id} tip={tip} onOpened={session.markHintOpened} />
+          </div>
         )}
-        {/* Kit buttons never shrink: the wrapper takes the space left by the back button. */}
-        <div className="min-w-0 flex-1">
-          {inFeedback ? (
-            <Button block onClick={session.next}>
-              {isLast ? "Ver resultado" : "Próxima"}
-            </Button>
-          ) : (
-            <Button block onClick={() => void session.confirm()} disabled={!pending} loading={isSubmitting}>
-              Responder
+
+        {session.submitFailed && (
+          <div className="mt-4">
+            <MessageBox type="error">Não foi possível salvar sua resposta. Tente novamente.</MessageBox>
+          </div>
+        )}
+      </div>
+
+      <SessionActionBar variant="session">
+        <div className="flex gap-3">
+          {session.currentIndex > 0 && (
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={session.prev}
+              // App: no going back while the answer just sent is on screen.
+              disabled={isSubmitting || session.freshFeedback}
+              aria-label="Questão anterior"
+              title="Questão anterior"
+            >
+              <svg className="shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
             </Button>
           )}
+          {/* Kit buttons never shrink: the wrapper takes the space left by the back button. */}
+          <div className="min-w-0 flex-1">
+            {inFeedback ? (
+              <Button block onClick={session.next}>
+                {isLast ? "Ver resultado" : "Próxima"}
+              </Button>
+            ) : (
+              <Button block onClick={() => void session.confirm()} disabled={!pending} loading={isSubmitting}>
+                Responder
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      </SessionActionBar>
     </div>
   );
 }

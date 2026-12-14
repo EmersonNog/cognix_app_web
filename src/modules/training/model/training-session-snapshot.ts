@@ -69,7 +69,8 @@ export function buildTrainingSessionSnapshot(
     if (correct >= 0) correctOptionIndexByQuestionId[question.id] = correct;
   });
   const current = state.questions[state.currentIndex];
-  const inFeedback = state.phase === "feedback" && current !== undefined;
+  // Like the app, only the feedback of the answer just sent is saved as on screen.
+  const inFeedback = state.phase === "feedback" && current !== undefined && state.feedbackQuestionId === current.id;
   const currentCorrect = inFeedback ? optionIndex(current, state.correctLetter[current.id]) : -1;
 
   return {

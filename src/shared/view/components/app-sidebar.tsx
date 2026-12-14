@@ -181,7 +181,8 @@ function UserCard({ user }: { user: User }) {
   );
 }
 
-export function AppSidebar({ user }: { user: User }) {
+/** `showTabBar` false: full-screen pages (training session) hide the phone tab bar. */
+export function AppSidebar({ user, showTabBar }: { user: User; showTabBar: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggle } = useTheme();
@@ -238,38 +239,40 @@ export function AppSidebar({ user }: { user: User }) {
       </aside>
 
       {/* Phone tab bar: the five sections plus "Mais", like the app's bottom bar */}
-      <nav
-        aria-label="Seções"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
-      >
-        {MAIN_ITEMS.map((item) => {
-          const active = isActive(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex min-w-0 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 text-[11px] transition-colors ${
-                active ? "font-semibold text-foreground" : "text-muted"
-              }`}
-            >
-              <TabIcon active={active}>{item.icon}</TabIcon>
-              <span className="mt-1 max-w-full truncate">{item.tabLabel ?? item.label}</span>
-            </Link>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          aria-haspopup="dialog"
-          className={`flex min-w-0 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 text-[11px] transition-colors ${
-            extraActive ? "font-semibold text-foreground" : "text-muted"
-          }`}
+      {showTabBar && (
+        <nav
+          aria-label="Seções"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
         >
-          <TabIcon active={extraActive}>{MORE_ICON}</TabIcon>
-          <span className="mt-1">Mais</span>
-        </button>
-      </nav>
+          {MAIN_ITEMS.map((item) => {
+            const active = isActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-w-0 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 text-[11px] transition-colors ${
+                  active ? "font-semibold text-foreground" : "text-muted"
+                }`}
+              >
+                <TabIcon active={active}>{item.icon}</TabIcon>
+                <span className="mt-1 max-w-full truncate">{item.tabLabel ?? item.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            className={`flex min-w-0 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 text-[11px] transition-colors ${
+              extraActive ? "font-semibold text-foreground" : "text-muted"
+            }`}
+          >
+            <TabIcon active={extraActive}>{MORE_ICON}</TabIcon>
+            <span className="mt-1">Mais</span>
+          </button>
+        </nav>
+      )}
 
       {moreOpen && (
         <Dialog title="Mais" onClose={() => setMoreOpen(false)}>

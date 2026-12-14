@@ -5,7 +5,8 @@ import { useEffect, useId, type ReactNode } from "react";
 /**
  * Modal in the app's bottom-sheet style: slides from the bottom on phones,
  * centered card on wider screens. Closes on the backdrop, the Escape key or
- * `onClose`; `alert` makes it an alertdialog for destructive confirmations.
+ * `onClose`; `alert` makes it an alertdialog for destructive confirmations;
+ * `closeButton` adds the app sheets' × at the end of the title row.
  */
 export function Dialog({
   title,
@@ -14,6 +15,7 @@ export function Dialog({
   children,
   footer,
   alert = false,
+  closeButton = false,
   size = "md",
 }: {
   title: ReactNode;
@@ -22,6 +24,7 @@ export function Dialog({
   children?: ReactNode;
   footer?: ReactNode;
   alert?: boolean;
+  closeButton?: boolean;
   size?: "md" | "lg";
 }) {
   const titleId = useId();
@@ -50,9 +53,25 @@ export function Dialog({
           size === "lg" ? "max-w-xl" : "max-w-md"
         }`}
       >
-        <h2 id={titleId} className="text-[22px] font-semibold text-foreground">
-          {title}
-        </h2>
+        <div className="flex items-start gap-3">
+          <h2 id={titleId} className="min-w-0 flex-1 text-[22px] font-semibold text-foreground">
+            {title}
+          </h2>
+          {closeButton && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              title="Fechar"
+              className="-mr-2.5 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-surface-low"
+            >
+              <svg className="shrink-0" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          )}
+        </div>
         {description && <p className="mt-1.5 text-[15px] leading-[1.45] text-muted">{description}</p>}
         {children && <div className="mt-5">{children}</div>}
         {footer && <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>}

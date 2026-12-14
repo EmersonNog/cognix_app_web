@@ -98,12 +98,13 @@ export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
 
       <div className="mt-4 border-t border-border pt-2">
         <Link href={areaHref} className="flex w-full items-center gap-4 py-3.5 transition hover:bg-surface-low">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-surface-container text-foreground" aria-hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
-              <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" />
-              <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" />
-              <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
+          {/* CognixIconTile, highlight tone: lime tile, ink glyph (Icons.grid_view_rounded). */}
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" />
+              <rect x="13" y="3.5" width="7.5" height="7.5" rx="2" />
+              <rect x="3.5" y="13" width="7.5" height="7.5" rx="2" />
+              <rect x="13" y="13" width="7.5" height="7.5" rx="2" />
             </svg>
           </span>
           <span className="min-w-0 flex-1">

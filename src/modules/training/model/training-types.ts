@@ -14,6 +14,8 @@ export interface QuestionItem {
   alternativesIntroduction?: string;
   answerKey?: string;
   tip?: string;
+  /** Credit for the question's origin (e.g. "ENEM 2020 · INEP"), shown discreetly. */
+  source?: string;
 }
 
 export interface QuestionsPage {

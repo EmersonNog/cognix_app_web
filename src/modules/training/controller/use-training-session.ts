@@ -200,6 +200,11 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     currentResult: viewData.currentResult,
     pendingLetter: viewData.pendingLetter,
     confirmedLetter: viewData.confirmedLetter,
+    /** Feedback of the answer just sent (app's isFreshAnswerFeedback): "anterior" waits for "Próxima". */
+    freshFeedback:
+      state.phase === "feedback" &&
+      state.feedbackQuestionId !== null &&
+      state.feedbackQuestionId === viewData.currentQuestion?.id,
     results: viewData.results,
     isCorrect: state.isCorrect,
     result: state.result,

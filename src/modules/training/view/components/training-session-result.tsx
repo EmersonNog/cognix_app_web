@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuestionProgress } from "@/src/modules/training/controller/use-question-progress";
+import { SessionActionBar, SessionTopBar } from "@/src/modules/training/view/components/training-session-action-bar";
 import { AnswerBubble } from "@/src/modules/training/view/components/training-session-answer-bubble";
 import { isImageUrl } from "@/src/modules/training/view/components/training-session-content";
 import { GabaritoDialog } from "@/src/modules/training/view/components/training-session-gabarito-dialog";
@@ -90,78 +91,121 @@ export function SessionResult({
     result.answeredQuestions === 0 ? "—" : formatElapsed(result.elapsedSeconds / result.answeredQuestions);
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <div className="flex h-[52px] items-center">
-        <SessionCloseLink href={detailHref} />
-      </div>
-
-      <div className="pt-6 sm:pt-10">
-        <p className="text-[56px] font-bold leading-none tracking-[-0.02em] tabular-nums text-foreground sm:text-[64px]">
-          {result.correctAnswers} de {result.totalQuestions}
-        </p>
-        <p className="mt-3 text-[17px] leading-[1.4] text-muted">{title}</p>
-      </div>
-
-      {outcomes.length > 0 && outcomes.length <= INLINE_GABARITO_LIMIT && (
-        <div
-          className="mt-12 grid grid-cols-5 justify-items-center gap-y-6 pl-3 sm:grid-cols-10"
-          aria-label={`Gabarito: ${countsLabel(outcomes)}`}
-          role="img"
-        >
-          {outcomes.map((outcome, i) => (
-            <AnswerBubble
-              key={questions[i].id}
-              label={String(i + 1)}
-              width={44}
-              markedWhenWrong={false}
-              penVariant={i}
-              state={outcome === true ? "correct" : outcome === false ? "wrong" : "empty"}
-            />
-          ))}
+    // Like the app: close row on top, scrolling content, actions pinned at the bottom.
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+      <SessionTopBar>
+        <div className="flex h-[52px] items-center">
+          <SessionCloseLink href={detailHref} />
         </div>
-      )}
+      </SessionTopBar>
 
-      {outcomes.length > INLINE_GABARITO_LIMIT && (
-        <div className="mt-10">
+      {/* App's scroll padding: 56 on top, 24 below. */}
+      <div className="flex-1 pb-6">
+        <div className="pt-14">
+          <p className="text-[56px] font-bold leading-none tracking-[-0.02em] tabular-nums text-foreground sm:text-[64px]">
+            {result.correctAnswers} de {result.totalQuestions}
+          </p>
+          <p className="mt-3 text-[17px] leading-[1.4] text-muted">{title}</p>
+        </div>
+
+        {outcomes.length > 0 && outcomes.length <= INLINE_GABARITO_LIMIT && (
           <div
-            role="img"
+            className="mt-12 grid grid-cols-5 justify-items-center gap-y-6 pl-3 sm:grid-cols-10"
             aria-label={`Gabarito: ${countsLabel(outcomes)}`}
-            className="flex h-7 w-full overflow-hidden border border-foreground dark:border-transparent"
+            role="img"
           >
             {outcomes.map((outcome, i) => (
-              <span
+              <AnswerBubble
                 key={questions[i].id}
-                className={`h-full min-w-0 flex-1 ${outcome === true ? "bg-highlight" : outcome === false ? "bg-danger" : "bg-surface-high"}`}
+                label={String(i + 1)}
+                width={44}
+                markedWhenWrong={false}
+                penVariant={i}
+                state={outcome === true ? "correct" : outcome === false ? "wrong" : "empty"}
               />
             ))}
           </div>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="text-[15px] text-muted">{countsLabel(outcomes)}</p>
-            <button
-              type="button"
-              onClick={() => setGabaritoOpen(true)}
-              className="-mr-2 inline-flex min-h-11 shrink-0 items-center rounded-[10px] px-2 text-[15px] font-semibold text-foreground transition hover:bg-surface-low"
+        )}
+
+        {outcomes.length > INLINE_GABARITO_LIMIT && (
+          <div className="mt-10">
+            <div
+              role="img"
+              aria-label={`Gabarito: ${countsLabel(outcomes)}`}
+              className="flex h-7 w-full overflow-hidden border border-foreground dark:border-transparent"
             >
-              Ver gabarito
-            </button>
+              {outcomes.map((outcome, i) => (
+                <span
+                  key={questions[i].id}
+                  className={`h-full min-w-0 flex-1 ${outcome === true ? "bg-highlight" : outcome === false ? "bg-danger" : "bg-surface-high"}`}
+                />
+              ))}
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="text-[15px] text-muted">{countsLabel(outcomes)}</p>
+              <button
+                type="button"
+                onClick={() => setGabaritoOpen(true)}
+                className="-mr-2 inline-flex min-h-11 shrink-0 items-center rounded-[10px] px-2 text-[15px] font-semibold text-foreground transition hover:bg-surface-low"
+              >
+                Ver gabarito
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-11 grid grid-cols-2 border-t border-border pt-6">
+          <div>
+            <p className="text-[28px] font-bold leading-none tabular-nums text-foreground">
+              {formatElapsed(result.elapsedSeconds)}
+            </p>
+            <p className="mt-1.5 text-[13px] text-muted">Tempo total</p>
+          </div>
+          <div>
+            <p className="text-[28px] font-bold leading-none tabular-nums text-foreground">{perQuestion}</p>
+            <p className="mt-1.5 text-[13px] text-muted">Por questão</p>
           </div>
         </div>
-      )}
 
-      <div className="mt-11 grid grid-cols-2 border-t border-border pt-6">
-        <div>
-          <p className="text-[28px] font-bold leading-none tabular-nums text-foreground">
-            {formatElapsed(result.elapsedSeconds)}
-          </p>
-          <p className="mt-1.5 text-[13px] text-muted">Tempo total</p>
-        </div>
-        <div>
-          <p className="text-[28px] font-bold leading-none tabular-nums text-foreground">{perQuestion}</p>
-          <p className="mt-1.5 text-[13px] text-muted">Por questão</p>
-        </div>
+        {/* Web only: the round's questions, below the stats. */}
+        {questions.length > 0 && (
+          <section className="mt-12">
+            <SectionTitle title="Questões" count={questions.length} />
+            <ol>
+              {questions.map((q, i) => {
+                const r = results[q.id];
+                const outcome = r?.is_correct ?? null;
+                return (
+                  <li key={q.id} className="flex items-start gap-4 border-b border-border py-4 last:border-b-0">
+                    <span className="w-6 shrink-0 pt-0.5 text-right text-[15px] font-semibold tabular-nums text-muted">
+                      {i + 1}
+                    </span>
+                    <p className="line-clamp-2 min-w-0 flex-1 font-[family-name:var(--font-reading)] text-[15px] leading-[1.5] text-foreground">
+                      <InlineMarkdown text={statementPreview(q.statement) || q.alternativesIntroduction?.trim() || ""} />
+                    </p>
+                    <span className="shrink-0 pt-0.5 text-[15px] font-semibold tabular-nums">
+                      {r ? (
+                        <>
+                          <span className={outcome === true ? "text-success" : outcome === false ? "text-danger" : "text-foreground"}>
+                            {r.selected_letter}
+                          </span>
+                          {outcome === false && r.correct_letter && (
+                            <span className="text-success"> → {r.correct_letter}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="font-normal text-muted">Em branco</span>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
       </div>
 
-      <div className="mt-10">
+      <SessionActionBar variant="result">
         {mode === "full" ? (
           <Button block onClick={onRestart}>
             Refazer simulado
@@ -177,43 +221,7 @@ export function SessionResult({
             onNext={onRestart}
           />
         )}
-      </div>
-
-      {questions.length > 0 && (
-        <section className="mt-12">
-          <SectionTitle title="Questões" count={questions.length} />
-          <ol>
-            {questions.map((q, i) => {
-              const r = results[q.id];
-              const outcome = r?.is_correct ?? null;
-              return (
-                <li key={q.id} className="flex items-start gap-4 border-b border-border py-4 last:border-b-0">
-                  <span className="w-6 shrink-0 pt-0.5 text-right text-[15px] font-semibold tabular-nums text-muted">
-                    {i + 1}
-                  </span>
-                  <p className="line-clamp-2 min-w-0 flex-1 font-[family-name:var(--font-reading)] text-[15px] leading-[1.5] text-foreground">
-                    <InlineMarkdown text={statementPreview(q.statement) || q.alternativesIntroduction?.trim() || ""} />
-                  </p>
-                  <span className="shrink-0 pt-0.5 text-[15px] font-semibold tabular-nums">
-                    {r ? (
-                      <>
-                        <span className={outcome === true ? "text-success" : outcome === false ? "text-danger" : "text-foreground"}>
-                          {r.selected_letter}
-                        </span>
-                        {outcome === false && r.correct_letter && (
-                          <span className="text-success"> → {r.correct_letter}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="font-normal text-muted">Em branco</span>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
+      </SessionActionBar>
 
       {gabaritoOpen && <GabaritoDialog outcomes={outcomes} onClose={() => setGabaritoOpen(false)} />}
     </div>

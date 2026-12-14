@@ -1,4 +1,5 @@
 import { api } from "@/src/lib/api-client";
+import { auth } from "@/src/lib/firebase";
 import { parseTrainingSessionSnapshot } from "@/src/modules/training/model/training-parsers";
 import type {
   SubjectStatus,
@@ -9,16 +10,38 @@ import type {
 /** Version of the app's session payload (training_session_state_codec.dart). */
 export const STATE_VERSION = 2;
 
-function localKey(discipline: string, subcategory: string) {
-  return `cognix_session_${discipline}_${subcategory}`;
+const LOCAL_PREFIX = "cognix_session:";
+/** Before keys were per account: one browser shared rounds across accounts. */
+const UNSCOPED_PREFIX = "cognix_session_";
+
+/**
+ * One slot per account, like the app's scoped preference keys
+ * (SharedPreferencesStore.resolveScopedKey): on a shared computer, a round
+ * left by one account must never show up for another. No signed-in user, no
+ * local copy.
+ */
+function localKey(discipline: string, subcategory: string): string | null {
+  const uid = auth.currentUser?.uid;
+  return uid ? `${LOCAL_PREFIX}${uid}:${discipline}:${subcategory}` : null;
+}
+
+/** Drops copies saved before keys were per account (unknown owner). */
+function dropUnscopedCopies() {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(UNSCOPED_PREFIX)) localStorage.removeItem(key);
+  }
 }
 
 /* ── localStorage ── */
 
 export function readLocal(discipline: string, subcategory: string): TrainingSessionSnapshot | null {
   if (typeof window === "undefined") return null;
+  const key = localKey(discipline, subcategory);
+  if (!key) return null;
   try {
-    const raw = localStorage.getItem(localKey(discipline, subcategory));
+    dropUnscopedCopies();
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const snapshot = parseTrainingSessionSnapshot(JSON.parse(raw));
     return snapshot?.discipline === discipline && snapshot.subcategory === subcategory ? snapshot : null;
@@ -30,6 +53,7 @@ export function readLocal(discipline: string, subcategory: string): TrainingSess
 export function writeLocal(snapshot: TrainingSessionSnapshot) {
   if (typeof window === "undefined") return;
   const key = localKey(snapshot.discipline, snapshot.subcategory);
+  if (!key) return;
   try {
     localStorage.setItem(key, JSON.stringify(snapshot));
   } catch {
@@ -42,8 +66,10 @@ export function writeLocal(snapshot: TrainingSessionSnapshot) {
 
 export function clearLocal(discipline: string, subcategory: string) {
   if (typeof window === "undefined") return;
+  const key = localKey(discipline, subcategory);
+  if (!key) return;
   try {
-    localStorage.removeItem(localKey(discipline, subcategory));
+    localStorage.removeItem(key);
   } catch { /* ignore */ }
 }
 

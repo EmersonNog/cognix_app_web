@@ -56,6 +56,8 @@ export type TrainingSessionLoad =
       currentIndex: number;
       elapsedSeconds: number;
       paused: boolean;
+      /** Question whose just-sent answer was on screen (app's _feedbackQuestionId). */
+      feedbackQuestionId: number | null;
     } & TrainingSessionAnswers)
   | {
       kind: "completed";
@@ -68,6 +70,10 @@ export interface TrainingSessionState extends TrainingSessionSetup, TrainingSess
   phase: TrainingSessionPhase;
   questions: QuestionItem[];
   currentIndex: number;
+  /**
+   * Question whose answer was just sent, feedback still on screen (app's
+   * _feedbackQuestionId). Null when an answered question is only revisited.
+   */
   feedbackQuestionId: number | null;
   /** Set when the session finished (phase `results`). */
   result: CompletedSessionResult | null;
@@ -206,7 +212,7 @@ function phaseAt(state: TrainingSessionState, index: number): TrainingSessionSta
     ...state,
     phase: answered ? "feedback" : "active",
     currentIndex: index,
-    feedbackQuestionId: answered ? question.id : null,
+    feedbackQuestionId: null,
     submitFailed: false,
   };
 }
@@ -267,5 +273,8 @@ function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad, now: 
     clock: { baseSeconds: load.elapsedSeconds, startedAt: now, paused: load.paused },
     revision: 1,
   };
-  return phaseAt(restored, Math.min(Math.max(load.currentIndex, 0), load.questions.length - 1));
+  const atIndex = phaseAt(restored, Math.min(Math.max(load.currentIndex, 0), load.questions.length - 1));
+  const current = atIndex.questions[atIndex.currentIndex];
+  const fresh = atIndex.phase === "feedback" && current !== undefined && current.id === load.feedbackQuestionId;
+  return fresh ? { ...atIndex, feedbackQuestionId: current.id } : atIndex;
 }

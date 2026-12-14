@@ -42,6 +42,7 @@ export function normalizeQuestion(
     alternativesIntroduction: optionalText(row.introducao_alternativas ?? row.alternativesIntroduction),
     answerKey: extractAnswerKey(row.gabarito ?? row.answerKey, alternatives),
     tip: optionalText(row.dica ?? row.tip),
+    source: optionalText(row.fonte ?? row.source),
   };
 }
 

@@ -3,13 +3,6 @@ import { QuestionImage, isImageUrl } from "@/src/modules/training/view/component
 
 export type AnswerOptionState = "default" | "selected" | "correct" | "wrong";
 
-const ROW: Record<AnswerOptionState, string> = {
-  default: "border-border hover:bg-surface-low",
-  selected: "border-foreground",
-  correct: "border-success",
-  wrong: "border-danger",
-};
-
 const BUBBLE: Record<AnswerOptionState, AnswerBubbleState> = {
   default: "empty",
   selected: "marked",
@@ -56,6 +49,7 @@ export function AnswerOption({
 
   return (
     // A div, not a button: an image alternative nests its own zoom button.
+    // No box per row (app's InkWell over a plain Row): just a pressed/hover tint.
     <div
       role="radio"
       aria-checked={selected}
@@ -69,14 +63,15 @@ export function AnswerOption({
           onSelect();
         }
       }}
-      className={`flex min-h-[56px] w-full gap-3.5 rounded-[14px] border py-3 pl-4 pr-4 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-foreground ${
+      // Left room (10px) for the red-pen loop, which overflows the oval.
+      className={`flex min-h-12 w-full gap-3.5 rounded-[14px] py-2 pl-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-foreground ${
         hasImage ? "items-start" : "items-center"
-      } ${ROW[state]} ${locked ? "cursor-default hover:bg-transparent" : "cursor-pointer"}`}
+      } ${locked ? "cursor-default" : "cursor-pointer hover:bg-surface-low active:bg-surface-container"}`}
     >
       <AnswerBubble label={letter} state={BUBBLE[state]} penVariant={letter.charCodeAt(0) % 3} />
       <span className="grid min-w-0 flex-1 gap-2">
         {(displayText || !hasImage) && (
-          <span className="font-[family-name:var(--font-reading)] text-[17px] leading-[1.5] text-foreground">
+          <span className="font-[family-name:var(--font-reading)] text-[17px] leading-[1.35] text-foreground">
             {displayText || "Arquivo anexo"}
           </span>
         )}
@@ -91,7 +86,11 @@ export function AnswerOption({
         )}
       </span>
       {note && (
-        <span className={`shrink-0 text-[13px] font-semibold ${state === "wrong" ? "text-danger" : "text-success"}`}>
+        // App: SizedBox(12) before it (row gap is 14); "Sua resposta" muted on dark
+        // (danger on light), "Correta" in ink.
+        <span
+          className={`-ml-0.5 shrink-0 text-[13px] font-semibold ${state === "wrong" ? "text-danger dark:text-muted" : "text-foreground"}`}
+        >
           {note}
         </span>
       )}

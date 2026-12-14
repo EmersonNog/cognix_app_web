@@ -90,15 +90,11 @@ export function ReportQuestionDialog({
       title="Reportar questão"
       description="Marque o que está errado. Pode ser mais de um."
       onClose={onClose}
+      closeButton
       footer={
-        <>
-          <Button variant="outline" size="md" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button size="md" onClick={() => void submit()} disabled={!canSubmit} loading={sending}>
-            Enviar reporte
-          </Button>
-        </>
+        <Button block onClick={() => void submit()} disabled={!canSubmit} loading={sending}>
+          Enviar reporte
+        </Button>
       }
     >
       <div className="-mt-2 divide-y divide-border" role="group" aria-label="Problemas da questão">

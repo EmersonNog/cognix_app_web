@@ -118,6 +118,7 @@ async function restoreInProgress(
     currentIndex: saved.currentIndex,
     elapsedSeconds: saved.elapsedSeconds,
     paused: saved.paused,
+    feedbackQuestionId: saved.showingAnswerFeedback ? saved.feedbackQuestionId : null,
     pending,
     selections,
     isCorrect,
