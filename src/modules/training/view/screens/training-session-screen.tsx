@@ -1,13 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import { useTrainingSession } from "@/src/modules/training/controller/use-training-session";
 import { trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import type { TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
 import { QuestionContent } from "@/src/modules/training/view/components/training-session-content";
-import { SessionCloseLink, SessionHeader } from "@/src/modules/training/view/components/training-session-header";
+import {
+  SessionCloseLink,
+  SessionHeader,
+  SessionReportButton,
+} from "@/src/modules/training/view/components/training-session-header";
 import { HintToggle } from "@/src/modules/training/view/components/training-session-hint-toggle";
+import { ReportQuestionDialog } from "@/src/modules/training/view/components/training-session-report-dialog";
 import { SessionResult } from "@/src/modules/training/view/components/training-session-result";
+import { SessionTimer } from "@/src/modules/training/view/components/training-session-timer";
 import { Button, LoadingBlock, MessageBox } from "@/src/shared/view/components/cognix-ui";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 
@@ -35,6 +42,9 @@ const RESTORED_MESSAGES: Record<TrainingSessionMode, string> = {
 export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSize, temas }: Props) {
   const session = useTrainingSession(disciplina, subcategoria, { mode, roundSize, temas });
   const detailHref = trainingDetailHref(disciplina, subcategoria);
+  const [reportOpen, setReportOpen] = useState(false);
+  // Question whose report went through: its confirmation shows while it is on screen.
+  const [reportedQuestionId, setReportedQuestionId] = useState<number | null>(null);
 
   if (session.phase === "loading") {
     return (
@@ -93,12 +103,39 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
 
   return (
     <div className="mx-auto max-w-2xl">
-      <SessionHeader currentIndex={session.currentIndex} total={total} closeHref={detailHref} />
+      <SessionHeader
+        currentIndex={session.currentIndex}
+        total={total}
+        closeHref={detailHref}
+        actions={
+          <>
+            <SessionTimer clock={session.clock} disabled={isSubmitting} onToggle={session.togglePause} />
+            <SessionReportButton onClick={() => setReportOpen(true)} />
+          </>
+        }
+      />
 
       {session.restoredNotice && (
         <div className="mt-2">
           <MessageBox type="success">{RESTORED_MESSAGES[session.mode]}</MessageBox>
         </div>
+      )}
+
+      {reportedQuestionId === q.id && (
+        <div className="mt-2">
+          <MessageBox type="success">Reporte enviado. Obrigado por ajudar a revisar essa questão.</MessageBox>
+        </div>
+      )}
+
+      {reportOpen && (
+        <ReportQuestionDialog
+          onSubmit={session.reportCurrentQuestion}
+          onSent={() => {
+            setReportOpen(false);
+            setReportedQuestionId(q.id);
+          }}
+          onClose={() => setReportOpen(false)}
+        />
       )}
 
       <div className="mt-3">
@@ -151,27 +188,30 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
         {session.currentIndex > 0 && (
           <Button
             variant="outline"
+            size="icon"
             onClick={session.prev}
             disabled={isSubmitting}
             aria-label="Questão anterior"
             title="Questão anterior"
-            className="w-[52px] shrink-0 px-0"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg className="shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <line x1="19" y1="12" x2="5" y2="12" />
               <polyline points="12 19 5 12 12 5" />
             </svg>
           </Button>
         )}
-        {inFeedback ? (
-          <Button block onClick={session.next}>
-            {isLast ? "Ver resultado" : "Próxima"}
-          </Button>
-        ) : (
-          <Button block onClick={() => void session.confirm()} disabled={!pending} loading={isSubmitting}>
-            Responder
-          </Button>
-        )}
+        {/* Kit buttons never shrink: the wrapper takes the space left by the back button. */}
+        <div className="min-w-0 flex-1">
+          {inFeedback ? (
+            <Button block onClick={session.next}>
+              {isLast ? "Ver resultado" : "Próxima"}
+            </Button>
+          ) : (
+            <Button block onClick={() => void session.confirm()} disabled={!pending} loading={isSubmitting}>
+              Responder
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

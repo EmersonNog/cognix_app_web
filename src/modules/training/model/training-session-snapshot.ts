@@ -82,7 +82,7 @@ export function buildTrainingSessionSnapshot(
     isCorrect,
     correctOptionIndexByQuestionId,
     elapsedSeconds: Math.max(0, Math.round(elapsedSeconds)),
-    paused: false,
+    paused: state.clock.paused,
     totalAvailable: state.questions.length,
     offset: state.questions.length,
     showingAnswerFeedback: inFeedback,

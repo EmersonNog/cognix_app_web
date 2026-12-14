@@ -49,6 +49,33 @@ export interface AttemptResult {
   correct_letter?: string;
 }
 
+/** Problems a student can flag on a question (API's QUESTION_REPORT_REASONS). */
+export type QuestionReportReason =
+  | "missing_statement"
+  | "missing_image"
+  | "broken_image"
+  | "alternatives_issue"
+  | "wrong_answer"
+  | "other";
+
+/** `POST /questions/{id}/report`: `other` goes alone and needs `details` (max 1000 chars). */
+export interface QuestionReportPayload {
+  reasons: QuestionReportReason[];
+  discipline: string;
+  subcategory: string;
+  details?: string;
+}
+
+/** One report per student and question: sending again replaces the previous one. */
+export interface QuestionReportResult {
+  status: string;
+  report_id: number;
+  question_id: number;
+  /** `reasons` joined by commas. */
+  reason: string;
+  reasons: QuestionReportReason[];
+}
+
 /**
  * `full` walks every question of the subcategory (simulado); `round` and
  * `review` load one short round from `GET /questions/round` (app's

@@ -11,6 +11,8 @@ import type {
   AttemptResult,
   QuestionItem,
   QuestionProgress,
+  QuestionReportPayload,
+  QuestionReportResult,
   QuestionRound,
   QuestionTemaItem,
   QuestionsPage,
@@ -139,4 +141,9 @@ export function fetchQuestionRound(
 
 export function submitAttempt(payload: AttemptPayload): Promise<AttemptResult> {
   return api.post<AttemptResult>("/attempts", payload);
+}
+
+/** Flags a broken question for review (app's reportQuestion). */
+export function reportQuestion(questionId: number, payload: QuestionReportPayload): Promise<QuestionReportResult> {
+  return api.post<QuestionReportResult>(`/questions/${questionId}/report`, payload);
 }

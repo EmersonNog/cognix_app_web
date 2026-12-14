@@ -19,8 +19,10 @@ import {
   SectionTitle,
   Stat,
   StatRow,
+  tapAreaClass,
 } from "@/src/shared/view/components/cognix-ui";
 import type { HomeRecommendationItem } from "@/src/modules/dashboard/model/dashboard-types";
+import { levelLabel } from "@/src/modules/profile/model/profile-level";
 import type {
   ProfileRecentActivityDay,
   ProfileScoreData,
@@ -65,8 +67,7 @@ export function DashboardScreen() {
   );
 }
 
-const textLinkClass =
-  "text-[15px] font-semibold text-foreground underline-offset-4 hover:underline";
+const textLinkClass = `text-[15px] font-semibold text-foreground underline-offset-4 hover:underline ${tapAreaClass}`;
 
 /* ─── Treinar (TrainingModesSection): the web only has Questões ─── */
 
@@ -423,7 +424,7 @@ function ProgressSection({ profile }: { profile: ProfileScoreData }) {
 
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="rounded-full bg-highlight px-2.5 py-0.5 text-[13px] font-semibold text-on-highlight">
-          {profile.level}
+          {levelLabel(profile.level)}
         </span>
         {profile.nextLevel && (
           <span className="text-[14px] text-muted">

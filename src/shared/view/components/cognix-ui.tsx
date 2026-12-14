@@ -113,6 +113,8 @@ const BUTTON_SIZES = {
   lg: "h-[52px] px-6 text-[17px] short:h-12 short:text-[16px] tiny:h-11",
   md: "h-11 px-5 text-[15px]",
   sm: "h-9 px-3.5 text-[14px]",
+  /** Square button holding only an icon (no side padding to squeeze it). */
+  icon: "h-[52px] w-[52px] px-0 short:h-12 short:w-12 tiny:h-11 tiny:w-11",
 };
 
 export function buttonClass({
@@ -187,6 +189,12 @@ export function ButtonLink({
   );
 }
 
+/**
+ * Grows the touch area of small text links to about 44px high without moving
+ * anything: an invisible layer around the text takes the taps.
+ */
+export const tapAreaClass = "relative after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']";
+
 /** Underlined ink text action ("Criar conta", "Ver todos"). */
 export function TextAction({
   children,
@@ -196,7 +204,7 @@ export function TextAction({
   return (
     <button
       type="button"
-      className={cx("text-[15px] font-semibold text-foreground hover:underline underline-offset-4", className)}
+      className={cx("text-[15px] font-semibold text-foreground hover:underline underline-offset-4", tapAreaClass, className)}
       {...props}
     >
       {children}
@@ -321,7 +329,7 @@ export function Stat({ value, label, suffix }: { value: ReactNode; label: ReactN
 
 export function StatRow({ children }: { children: ReactNode }) {
   return (
-    <div className="grid auto-cols-fr grid-flow-col divide-x divide-border [&>*]:px-4 [&>*:first-child]:pl-0">
+    <div className="grid auto-cols-fr grid-flow-col divide-x divide-border [&>*]:px-3 min-[360px]:[&>*]:px-4 [&>*:first-child]:pl-0">
       {children}
     </div>
   );

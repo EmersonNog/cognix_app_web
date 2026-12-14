@@ -30,6 +30,21 @@ export interface TrainingSessionAnswers {
   correctLetter: Record<number, string>;
 }
 
+/**
+ * Session clock (app's stopwatch + _elapsedOffset): seconds banked before
+ * `startedAt` (epoch ms), plus wall time since then unless paused. Shown in the
+ * header and used for each question's `time_seconds`, so a pause stops both.
+ */
+export interface SessionClock {
+  baseSeconds: number;
+  startedAt: number;
+  paused: boolean;
+}
+
+export function clockSeconds(clock: SessionClock, now: number): number {
+  return clock.paused ? clock.baseSeconds : clock.baseSeconds + Math.max(0, now - clock.startedAt) / 1000;
+}
+
 /** Outcome of loading a session (training-session-restore.ts). */
 export type TrainingSessionLoad =
   | { kind: "fresh"; questions: QuestionItem[] }
@@ -40,6 +55,7 @@ export type TrainingSessionLoad =
       temas: string[];
       currentIndex: number;
       elapsedSeconds: number;
+      paused: boolean;
     } & TrainingSessionAnswers)
   | {
       kind: "completed";
@@ -61,20 +77,22 @@ export interface TrainingSessionState extends TrainingSessionSetup, TrainingSess
   submitFailed: boolean;
   /** `error` because the questions need an active plan. */
   locked: boolean;
+  clock: SessionClock;
   /** Bumped by every change worth saving; 0 = nothing to save yet. */
   revision: number;
 }
 
 export type TrainingSessionAction =
   | { type: "LOADING"; setup: TrainingSessionSetup }
-  | { type: "LOADED"; load: TrainingSessionLoad }
+  | { type: "LOADED"; load: TrainingSessionLoad; now: number }
   | { type: "ERROR"; locked: boolean }
   | { type: "SELECT"; questionId: number; letter: string }
   | { type: "SUBMIT_START" }
   | { type: "SUBMIT_DONE"; questionId: number; letter: string; isCorrect: boolean | null; correctLetter: string | null }
   | { type: "SUBMIT_FAILED"; locked: boolean }
   | { type: "NEXT"; elapsedSeconds: number }
-  | { type: "PREV" };
+  | { type: "PREV" }
+  | { type: "TOGGLE_PAUSE"; now: number };
 
 export function initialTrainingSessionState(setup: TrainingSessionSetup): TrainingSessionState {
   return {
@@ -91,6 +109,7 @@ export function initialTrainingSessionState(setup: TrainingSessionSetup): Traini
     restoredNotice: false,
     submitFailed: false,
     locked: false,
+    clock: { baseSeconds: 0, startedAt: 0, paused: false },
     revision: 0,
   };
 }
@@ -104,7 +123,7 @@ export function trainingSessionReducer(
       return initialTrainingSessionState(action.setup);
 
     case "LOADED":
-      return applyLoad(state, action.load);
+      return applyLoad(state, action.load, action.now);
 
     case "ERROR":
       return { ...state, phase: "error", locked: action.locked };
@@ -164,6 +183,16 @@ export function trainingSessionReducer(
       if (state.currentIndex <= 0 || state.phase === "submitting") return state;
       return { ...phaseAt(state, state.currentIndex - 1), restoredNotice: false, revision: state.revision + 1 };
 
+    // App's _togglePauseForState: pausing banks the running time, resuming restarts the stopwatch.
+    // Not while an answer is on its way: its tracking was taken with the clock as it was.
+    case "TOGGLE_PAUSE": {
+      if (state.phase !== "active" && state.phase !== "feedback") return state;
+      const clock: SessionClock = state.clock.paused
+        ? { baseSeconds: state.clock.baseSeconds, startedAt: action.now, paused: false }
+        : { baseSeconds: clockSeconds(state.clock, action.now), startedAt: action.now, paused: true };
+      return { ...state, clock, revision: state.revision + 1 };
+    }
+
     default:
       return state;
   }
@@ -197,7 +226,7 @@ function buildResult(state: TrainingSessionState, elapsedSeconds: number): Compl
   };
 }
 
-function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad): TrainingSessionState {
+function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad, now: number): TrainingSessionState {
   if (load.kind === "completed") {
     return {
       ...state,
@@ -215,7 +244,14 @@ function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad): Trai
   if (load.questions.length === 0) return { ...state, phase: "empty" };
 
   if (load.kind === "fresh") {
-    return { ...state, phase: "active", questions: load.questions, currentIndex: 0, revision: 1 };
+    return {
+      ...state,
+      phase: "active",
+      questions: load.questions,
+      currentIndex: 0,
+      clock: { baseSeconds: 0, startedAt: now, paused: false },
+      revision: 1,
+    };
   }
 
   const restored: TrainingSessionState = {
@@ -228,6 +264,7 @@ function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad): Trai
     isCorrect: load.isCorrect,
     correctLetter: load.correctLetter,
     restoredNotice: true,
+    clock: { baseSeconds: load.elapsedSeconds, startedAt: now, paused: load.paused },
     revision: 1,
   };
   return phaseAt(restored, Math.min(Math.max(load.currentIndex, 0), load.questions.length - 1));

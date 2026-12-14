@@ -2,7 +2,7 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ApiError } from "@/src/lib/api-client";
-import { submitAttempt } from "@/src/modules/training/model/training-api";
+import { reportQuestion, submitAttempt } from "@/src/modules/training/model/training-api";
 import {
   clearLocal,
   deleteRemoteSession,
@@ -14,30 +14,20 @@ import { loadTrainingSession } from "@/src/modules/training/model/training-sessi
 import { selectTrainingSessionViewData } from "@/src/modules/training/model/training-session-selectors";
 import { buildTrainingSessionSnapshot } from "@/src/modules/training/model/training-session-snapshot";
 import {
+  clockSeconds,
   initialTrainingSessionState,
   trainingSessionReducer,
   type TrainingSessionSetup,
 } from "@/src/modules/training/model/training-session-state";
-import type { TrainingSessionSnapshot } from "@/src/modules/training/model/training-types";
+import type { QuestionReportReason, TrainingSessionSnapshot } from "@/src/modules/training/model/training-types";
 
 /** Delay before an in-progress snapshot goes to the server (the local copy is immediate). */
 const REMOTE_SAVE_DELAY_MS = 2000;
-
-/** Session clock: seconds restored from the snapshot plus wall time since loading. */
-interface SessionClock {
-  baseSeconds: number;
-  startedAt: number;
-}
-
-function clockSeconds(clock: SessionClock): number {
-  return clock.baseSeconds + (Date.now() - clock.startedAt) / 1000;
-}
 
 export function useTrainingSession(discipline: string, subcategory: string, initialSetup: TrainingSessionSetup) {
   const [state, dispatch] = useReducer(trainingSessionReducer, initialSetup, initialTrainingSessionState);
   // Bumped by "Refazer simulado" / "Mais N" to load a new session of the same setup.
   const [request, setRequest] = useState({ setup: initialSetup, key: 0 });
-  const clock = useRef<SessionClock>({ baseSeconds: 0, startedAt: 0 });
   const tracker = useRef<TrainingQuestionTracker | null>(null);
   const saveTimer = useRef<number | null>(null);
   const pendingRemote = useRef<TrainingSessionSnapshot | null>(null);
@@ -51,12 +41,8 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     loadTrainingSession(discipline, subcategory, request.setup)
       .then((load) => {
         if (cancelled) return;
-        clock.current = {
-          baseSeconds: load.kind === "restored" ? load.elapsedSeconds : 0,
-          startedAt: Date.now(),
-        };
         tracker.current = new TrainingQuestionTracker();
-        dispatch({ type: "LOADED", load });
+        dispatch({ type: "LOADED", load, now: Date.now() });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -72,7 +58,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
   useEffect(() => {
     if (state.revision === 0 || state.revision === savedRevision.current) return;
     savedRevision.current = state.revision;
-    const snapshot = buildTrainingSessionSnapshot(state, discipline, subcategory, clockSeconds(clock.current));
+    const snapshot = buildTrainingSessionSnapshot(state, discipline, subcategory, clockSeconds(state.clock, Date.now()));
     if (!snapshot) return;
 
     writeLocal(snapshot);
@@ -109,10 +95,11 @@ export function useTrainingSession(discipline: string, subcategory: string, init
       ? viewData.currentQuestion?.id
       : undefined;
 
-  // Time on a question counts while it is on screen.
+  // Time on a question counts while it is on screen and the clock runs.
+  const sessionClock = state.clock;
   useEffect(() => {
-    if (currentQuestionId !== undefined) tracker.current?.focus(currentQuestionId, clockSeconds(clock.current));
-  }, [currentQuestionId]);
+    if (currentQuestionId !== undefined) tracker.current?.focus(currentQuestionId, clockSeconds(sessionClock, Date.now()));
+  }, [currentQuestionId, sessionClock]);
 
   function selectOption(letter: string) {
     const question = viewData.currentQuestion;
@@ -130,7 +117,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     if (state.phase !== "active" || !question || !letter) return;
 
     dispatch({ type: "SUBMIT_START" });
-    const tracking = tracker.current?.snapshot(question.id, clockSeconds(clock.current)) ?? {
+    const tracking = tracker.current?.snapshot(question.id, clockSeconds(state.clock, Date.now())) ?? {
       usedHint: false,
       timeSeconds: 0,
     };
@@ -145,7 +132,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
         used_tutor: false,
         time_seconds: tracking.timeSeconds,
       });
-      tracker.current?.reset(question.id, clockSeconds(clock.current));
+      tracker.current?.reset(question.id, clockSeconds(state.clock, Date.now()));
       // Same fallback as the app: the question's own answer key when the API has none.
       const correctLetter = result.correct_letter?.trim().toUpperCase() || question.answerKey || null;
       const isCorrect =
@@ -161,11 +148,29 @@ export function useTrainingSession(discipline: string, subcategory: string, init
   }
 
   function next() {
-    dispatch({ type: "NEXT", elapsedSeconds: clockSeconds(clock.current) });
+    dispatch({ type: "NEXT", elapsedSeconds: clockSeconds(state.clock, Date.now()) });
   }
 
   function prev() {
     dispatch({ type: "PREV" });
+  }
+
+  /** Tap on the header timer (app's _togglePause). */
+  function togglePause() {
+    dispatch({ type: "TOGGLE_PAUSE", now: Date.now() });
+  }
+
+  /** Sends a report about the question on screen; rejects when the API refuses it. */
+  async function reportCurrentQuestion(reasons: QuestionReportReason[], details: string) {
+    const question = viewData.currentQuestion;
+    if (!question) return;
+    const trimmed = details.trim();
+    await reportQuestion(question.id, {
+      reasons,
+      discipline,
+      subcategory,
+      ...(trimmed ? { details: trimmed } : {}),
+    });
   }
 
   /** App's _startSession: clears the saved session (local and server) and starts a new one of the same setup. */
@@ -201,11 +206,14 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     restoredNotice: state.restoredNotice,
     submitFailed: state.submitFailed,
     locked: state.locked,
+    clock: state.clock,
     selectOption,
     markHintOpened,
     confirm,
     next,
     prev,
+    togglePause,
+    reportCurrentQuestion,
     restart,
   };
 }

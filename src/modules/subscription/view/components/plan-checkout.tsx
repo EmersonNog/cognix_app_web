@@ -190,7 +190,7 @@ function PeriodOption({
 function CouponOption({ checkout }: { checkout: CheckoutController }) {
   return (
     <div className="mb-6 border-b border-border pb-6">
-      <label className="flex cursor-pointer items-center gap-3 text-[15px] font-semibold text-foreground">
+      <label className="-my-2.5 flex min-h-11 cursor-pointer items-center gap-3 text-[15px] font-semibold text-foreground">
         <input
           type="checkbox"
           id="subscription-use-coupon"

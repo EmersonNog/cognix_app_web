@@ -23,6 +23,7 @@ import {
   TextAction,
 } from "@/src/shared/view/components/cognix-ui";
 import type { ProfileAvatarStoreItem, ProfileScoreData } from "@/src/modules/profile/model/profile-types";
+import { levelLabel } from "@/src/modules/profile/model/profile-level";
 
 // ── Formatting (mirrors cognix/lib/pages/profile/profile_format.dart) ──────────
 
@@ -52,18 +53,6 @@ function formatStudyTime(totalSeconds: number) {
   if (hours > 0) return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
   if (minutes > 0) return `${minutes}m`;
   return `${totalSeconds}s`;
-}
-
-const LEVEL_LABELS: Record<string, string> = {
-  iniciante: "Iniciante",
-  "em evolucao": "Em evolução",
-  dedicado: "Dedicado",
-  avancado: "Avançado",
-  "academico avancado": "Acadêmico avançado",
-};
-
-function levelLabel(level: string) {
-  return LEVEL_LABELS[normalize(level)] ?? level;
 }
 
 function nextLevelMessage(nextLevel: string | undefined, pointsToNextLevel: number) {
@@ -246,7 +235,7 @@ export function ProfileScreen() {
         <div className="divide-y divide-border border-y border-border">
           {user?.email && (
             <div className="flex items-center justify-between gap-4 py-4">
-              <span className="text-[16px] font-semibold text-foreground">E-mail</span>
+              <span className="shrink-0 text-[16px] font-semibold text-foreground">E-mail</span>
               <span className="min-w-0 truncate text-[15px] text-muted">{user.email}</span>
             </div>
           )}

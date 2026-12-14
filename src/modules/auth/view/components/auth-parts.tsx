@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { tapAreaClass } from "@/src/shared/view/components/cognix-ui";
 
 /** Big title and muted subtitle at the top of each auth screen (AuthPage). */
 export function AuthHeader({ title, subtitle }: { title: string; subtitle: string }) {
@@ -27,7 +28,7 @@ export function InlinePrompt({ prefix, href, children }: { prefix: string; href:
   return (
     <p className="mt-7 text-center text-[15px] text-muted short:mt-4 tiny:mt-3">
       {prefix}{" "}
-      <Link href={href} className="font-semibold text-foreground underline underline-offset-4">
+      <Link href={href} className={`font-semibold text-foreground underline underline-offset-4 ${tapAreaClass}`}>
         {children}
       </Link>
     </p>

@@ -15,6 +15,7 @@ import {
   StatRow,
 } from "@/src/shared/view/components/cognix-ui";
 import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
+import { levelLabel } from "@/src/modules/profile/model/profile-level";
 
 type AiInsight = NonNullable<ProfileScoreData["aiInsight"]>;
 
@@ -78,7 +79,7 @@ function ScoreSection({ data }: { data: ProfileScoreData }) {
       <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-muted">
         <span>Nível</span>
         <span className="rounded-full bg-highlight px-2.5 py-0.5 text-[13px] font-semibold text-on-highlight">
-          {data.level}
+          {levelLabel(data.level)}
         </span>
       </p>
 
@@ -101,7 +102,7 @@ function ScoreSection({ data }: { data: ProfileScoreData }) {
         <div className="mt-7">
           <p className="text-[17px] text-foreground">
             <span className="font-semibold tabular-nums">{progress}%</span>
-            <span className="text-muted"> até {data.nextLevel}</span>
+            <span className="text-muted"> até {levelLabel(data.nextLevel)}</span>
           </p>
           <ProgressBar value={progress} className="mt-3" />
           <p className="mt-3 text-[15px] text-muted">

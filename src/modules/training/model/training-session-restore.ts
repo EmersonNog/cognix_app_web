@@ -117,6 +117,7 @@ async function restoreInProgress(
     temas: saved.temas ?? [],
     currentIndex: saved.currentIndex,
     elapsedSeconds: saved.elapsedSeconds,
+    paused: saved.paused,
     pending,
     selections,
     isCorrect,
