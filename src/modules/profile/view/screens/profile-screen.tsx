@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { signOut } from "firebase/auth";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { auth } from "@/src/lib/firebase";
 import { AvatarSelectError, useProfile } from "@/src/modules/profile/controller/use-profile";
 import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
@@ -13,7 +12,7 @@ import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
   Button,
   ChoiceChips,
-  ListRow,
+  Chevron,
   LoadingBlock,
   MessageBox,
   ProgressBar,
@@ -133,26 +132,23 @@ function CoinIcon() {
 
 export function ProfileScreen() {
   const { data, loading, locked, error, equipping, equipAvatar } = useProfile();
-  const router = useRouter();
   const [showStore, setShowStore] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
   // The app names ENEM until the server says otherwise (currentStudyExam).
   const examCheck = useStudyExam(auth.currentUser?.uid ?? null);
   const examTitle = examCheck ? `Sua prova: ${EXAM_LABELS[examCheck.exam ?? "enem"]}` : "Sua prova";
 
-  async function handleLogout() {
-    setLoggingOut(true);
-    try {
-      await signOut(auth);
-      router.replace("/login");
-    } finally {
-      setLoggingOut(false);
-    }
-  }
-
   if (loading) return <LoadingBlock label="Carregando perfil…" />;
 
-  if (locked) return <LockedContent />;
+  // Like the app, the exam and account rows stay reachable under the lock
+  // (deleting the account or getting help must not need a plan).
+  if (locked) {
+    return (
+      <div>
+        <LockedContent />
+        <ProfileLinks examTitle={examTitle} />
+      </div>
+    );
+  }
 
   if (error || !data) {
     return <MessageBox type="error">{error || "Erro ao carregar perfil."}</MessageBox>;
@@ -207,47 +203,7 @@ export function ProfileScreen() {
         <DisciplinesBlock data={data} exam={examCheck?.exam ?? "enem"} />
       </Section>
 
-      <Section>
-        <ListRow
-          title={examTitle}
-          subtitle="Troque entre ENEM, OAB, Medicina, Revalida e Residência."
-          href="/prova"
-        />
-      </Section>
-
-      <Section>
-        <SectionTitle title="Conta" />
-        <div className="divide-y divide-border border-y border-border">
-          {user?.email && (
-            <div className="flex items-center justify-between gap-4 py-4">
-              <span className="shrink-0 text-[16px] font-semibold text-foreground">E-mail</span>
-              <span className="min-w-0 truncate text-[15px] text-muted">{user.email}</span>
-            </div>
-          )}
-          <div>
-            <ListRow title="Assinatura" subtitle="Planos e pagamento" href="/assinatura" />
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            className="flex w-full items-center gap-4 py-4 text-left text-danger transition hover:opacity-80 disabled:opacity-45"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-border">
-              {loggingOut ? (
-                <Spinner size={18} />
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-              )}
-            </span>
-            <span className="text-[16px] font-semibold">Sair da conta</span>
-          </button>
-        </div>
-      </Section>
+      <ProfileLinks examTitle={examTitle} />
 
       {showStore && (
         <AvatarStore
@@ -258,6 +214,56 @@ export function ProfileScreen() {
         />
       )}
     </div>
+  );
+}
+
+/** "Sua prova" and "Conta, plano e suporte" (profile.dart, last two _LinkRow). */
+function ProfileLinks({ examTitle }: { examTitle: string }) {
+  return (
+    <Section>
+      <ProfileLinkRow
+        href="/prova"
+        title={examTitle}
+        subtitle="Troque entre ENEM, OAB, Medicina, Revalida e Residência."
+        icon={
+          /* Icons.school_outlined */
+          <svg className="shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M2 9.5 12 4l10 5.5-10 5.5L2 9.5z" />
+            <path d="M6 11.7V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.3" />
+            <path d="M22 9.5V15" />
+          </svg>
+        }
+      />
+      <div className="h-2" />
+      <ProfileLinkRow
+        href="/conta"
+        title="Conta, plano e suporte"
+        subtitle="Segurança, assinatura, uso de IA e ajuda."
+        icon={
+          /* Icons.person_outline */
+          <svg className="shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+          </svg>
+        }
+      />
+    </Section>
+  );
+}
+
+/** _LinkRow: lime icon tile, title, muted subtitle, chevron. */
+function ProfileLinkRow({ href, title, subtitle, icon }: { href: string; title: string; subtitle: string; icon: ReactNode }) {
+  return (
+    <Link href={href} className="flex w-full items-center gap-4 py-2 transition hover:bg-surface-low">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-semibold text-foreground">{title}</span>
+        <span className="mt-0.5 block text-[14px] text-muted">{subtitle}</span>
+      </span>
+      <Chevron />
+    </Link>
   );
 }
 

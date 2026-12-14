@@ -1,275 +1,302 @@
 "use client";
 
-import { usePerformance } from "@/src/modules/performance/controller/use-performance";
-import { LockedContent } from "@/src/shared/view/components/locked-content";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { auth } from "@/src/lib/firebase";
+import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
+import { useAnalytics, type PerformanceTab } from "@/src/modules/performance/controller/use-analytics";
+import { previewAnalytics } from "@/src/modules/performance/model/analytics-preview";
 import {
-  ListRow,
-  LoadingBlock,
-  MessageBox,
-  Notice,
-  PageTitle,
-  ProgressBar,
-  Section,
-  SectionTitle,
-  Stat,
-  StatRow,
-} from "@/src/shared/view/components/cognix-ui";
-import type { ProfileScoreData } from "@/src/modules/profile/model/profile-types";
-import { levelLabel } from "@/src/modules/profile/model/profile-level";
+  ANALYTICS_PERIODS,
+  analyticsPeriodLabel,
+  type AnalyticsData,
+  type AnalyticsMonth,
+  type AnalyticsPeriod,
+} from "@/src/modules/performance/model/analytics-types";
+import {
+  AutonomyCard,
+  AutonomyEvolutionCard,
+  HabitsGrid,
+  StudyCalendarCard,
+} from "@/src/modules/performance/view/components/performance-habits";
+import { cx, SectionBand } from "@/src/modules/performance/view/components/performance-parts";
+import {
+  DifficultyCard,
+  SubjectPerformanceCard,
+  WeakSkillsCard,
+} from "@/src/modules/performance/view/components/performance-subjects";
+import {
+  DailyGoalCard,
+  HeroCard,
+  LearningEvolutionCard,
+  OverallAccuracyCard,
+} from "@/src/modules/performance/view/components/performance-summary";
+import { ButtonLink, LoadingBlock, LockIcon, MessageBox, TextAction } from "@/src/shared/view/components/cognix-ui";
 
-type AiInsight = NonNullable<ProfileScoreData["aiInsight"]>;
+const TABS: readonly { value: PerformanceTab; label: string }[] = [
+  { value: "summary", label: "Resumo" },
+  { value: "subjects", label: "Matérias" },
+  { value: "habits", label: "Hábitos" },
+];
 
-const RISK_LABELS: Record<string, string> = {
-  low: "Risco baixo",
-  medium: "Risco moderado",
-  high: "Risco alto",
-};
-
-/** Same accuracy pens as the app's Análise: green when good, red when low. */
-function accuracyClass(percent: number) {
-  if (percent >= 70) return "text-success";
-  if (percent < 40) return "text-danger";
-  return "text-foreground";
-}
-
-function formatNumber(value: number | null | undefined) {
-  return (value ?? 0).toLocaleString("pt-BR");
-}
-
+/** Web twin of the app's "Análise" tab (lib/pages/performance/performance_screen.dart). */
 export function PerformanceScreen() {
-  const { data, loading, locked, error } = usePerformance();
+  const analytics = useAnalytics();
+  const { data, locked, loading, period, tab, today } = analytics;
 
-  if (loading) return <LoadingBlock label="Carregando análise..." />;
+  if (data == null && loading) return <LoadingBlock />;
 
-  if (locked) return <LockedContent />;
-
-  if (error || !data) {
+  if (data == null && !locked) {
     return (
-      <div>
-        <PageTitle title="Desempenho" subtitle="Análise completa do seu progresso." />
-        <MessageBox type="error">{error || "Erro ao carregar dados."}</MessageBox>
+      <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
+        <p className="text-[15px] text-muted">Não deu para carregar sua análise.</p>
+        <TextAction className="mt-3" onClick={analytics.reload}>
+          Tentar de novo
+        </TextAction>
       </div>
     );
   }
 
   return (
-    <div>
-      <PageTitle title="Desempenho" subtitle="Análise completa do seu progresso." />
-
-      <ScoreSection data={data} />
-      <OverallStats data={data} />
-      {data.aiInsight && <InsightSection insight={data.aiInsight} />}
-      {(data.questionsByDiscipline?.length ?? 0) > 0 && <DisciplineBreakdown data={data} />}
-      {(data.recentCompletedSessionsPreview?.length ?? 0) > 0 && <RecentSessions data={data} />}
-    </div>
-  );
-}
-
-function ScoreSection({ data }: { data: ProfileScoreData }) {
-  const progress = (data.pointsToNextLevel ?? 0) > 0
-    ? Math.max(0, Math.min(100, 100 - Math.round((data.pointsToNextLevel / ((data.score ?? 0) + data.pointsToNextLevel)) * 100)))
-    : 100;
-
-  return (
-    <Section>
-      <p className="text-[15px] text-muted">Pontuação</p>
-      <p className="mt-1 text-[72px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-foreground">
-        {formatNumber(data.score)}
-      </p>
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-muted">
-        <span>Nível</span>
-        <span className="rounded-full bg-highlight px-2.5 py-0.5 text-[13px] font-semibold text-on-highlight">
-          {levelLabel(data.level)}
-        </span>
-      </p>
-
-      {(data.currentStreakDays > 0 || data.recentIndexReady) && (
-        <div className="mt-7">
-          <StatRow>
-            {data.currentStreakDays > 0 && (
-              <Stat
-                value={data.currentStreakDays}
-                suffix={data.currentStreakDays === 1 ? "dia" : "dias"}
-                label="Sequência atual"
-              />
-            )}
-            {data.recentIndexReady && <Stat value={data.recentIndex} label="Índice recente" />}
-          </StatRow>
-        </div>
-      )}
-
-      {data.nextLevel && (
-        <div className="mt-7">
-          <p className="text-[17px] text-foreground">
-            <span className="font-semibold tabular-nums">{progress}%</span>
-            <span className="text-muted"> até {levelLabel(data.nextLevel)}</span>
-          </p>
-          <ProgressBar value={progress} className="mt-3" />
-          <p className="mt-3 text-[15px] text-muted">
-            Faltam <span className="tabular-nums">{formatNumber(data.pointsToNextLevel)}</span> pts para o próximo nível.
-          </p>
-        </div>
-      )}
-    </Section>
-  );
-}
-
-function OverallStats({ data }: { data: ProfileScoreData }) {
-  const coveragePercent = (data.questionBankTotal ?? 0) > 0
-    ? Math.round(((data.uniqueQuestionsAnswered ?? 0) / data.questionBankTotal) * 100)
-    : 0;
-
-  const studyHours = Math.round((data.totalStudySeconds ?? 0) / 3600);
-
-  return (
-    <Section>
-      <SectionTitle title="Aproveitamento geral" />
-      <div className="grid gap-6">
-        <StatRow>
-          <Stat value={formatNumber(data.questionsAnswered)} label="Questões respondidas" />
-          <Stat value={`${Math.round(data.accuracyPercent ?? 0)}%`} label="Taxa de acerto" />
-          <Stat value={`${coveragePercent}%`} label="Cobertura do banco" />
-        </StatRow>
-        <StatRow>
-          <Stat value={formatNumber(data.completedSessions)} label="Sessões concluídas" />
-          <Stat value={`${studyHours}h`} label="Horas de estudo" />
-          <Stat value={formatNumber(data.activeDaysLast30)} label="Dias ativos (30d)" />
-        </StatRow>
+    <div className="pb-6">
+      <header className="flex items-center gap-3">
+        <h1 className="min-w-0 flex-1 truncate text-[30px] font-bold tracking-[-0.6px] text-foreground">Análise</h1>
+        <PeriodDropdown period={period} onChange={locked ? null : analytics.selectPeriod} />
+      </header>
+      <div className="flex h-3 items-center">
+        {loading && !locked && (
+          <div role="progressbar" aria-label="Atualizando análise" className="h-0.5 w-full animate-pulse bg-foreground" />
+        )}
       </div>
-    </Section>
-  );
-}
 
-function InsightSection({ insight }: { insight: AiInsight }) {
-  const risk = RISK_LABELS[insight.riskLevel];
+      {locked || data == null ? (
+        <LockedPreview today={today} />
+      ) : (
+        <PerformanceSections
+          data={data}
+          tab={tab}
+          today={today}
+          onTabChange={analytics.selectTab}
+          onMonthChange={analytics.selectMonth}
+        />
+      )}
 
-  return (
-    <Section>
-      <Notice
-        icon={<SparkIcon />}
-        title={insight.title}
-        body={
-          <>
-            {risk && (
-              <span className={`mb-1 block text-[14px] font-semibold ${insight.riskLevel === "high" ? "text-danger" : "text-muted"}`}>
-                {risk}
-              </span>
-            )}
-            <span className="block">{insight.summary}</span>
-            {insight.nextAction && (
-              <span className="mt-3 block text-foreground">
-                <span className="font-semibold">Próximo passo:</span> {insight.nextAction}
-              </span>
-            )}
-          </>
-        }
-      />
-    </Section>
-  );
-}
-
-function DisciplineBreakdown({ data }: { data: ProfileScoreData }) {
-  const disciplines = [...(data.questionsByDiscipline ?? [])].sort((a, b) => b.count - a.count);
-  const maxCount = Math.max(...disciplines.map((d) => d.count), 1);
-
-  return (
-    <Section>
-      <SectionTitle title="Por disciplina" count={disciplines.length} />
-      <div className="grid gap-1">
-        {disciplines.map((d) => (
-          <div key={d.discipline} className="py-2">
-            <div className="flex items-end justify-between gap-3">
-              <span className="min-w-0 truncate text-[15px] font-semibold text-foreground">{d.discipline}</span>
-              <span className="shrink-0 text-[14px] tabular-nums text-muted">
-                {d.count.toLocaleString("pt-BR")} {d.count === 1 ? "questão" : "questões"}
-              </span>
-            </div>
-            <ProgressBar value={(d.count / maxCount) * 100} tone="ink" className="mt-2" />
+      {analytics.refreshFailed && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-5 md:bottom-8 md:pl-60">
+          <div className="pointer-events-auto w-full max-w-md">
+            <MessageBox type="error">Não foi possível atualizar sua análise.</MessageBox>
           </div>
-        ))}
-      </div>
-
-      {(data.strongestSubcategory || data.weakestSubcategory) && (
-        <div className="mt-6 grid gap-5 border-t border-border pt-6 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-border sm:[&>*:last-child]:pl-6 sm:[&>*:first-child]:pr-6">
-          {data.strongestSubcategory && (
-            <HighlightStat
-              label="Ponto forte"
-              name={data.strongestSubcategory.subcategory}
-              accuracy={data.strongestSubcategory.accuracyPercent}
-              tone="text-success"
-            />
-          )}
-          {data.weakestSubcategory && (
-            <HighlightStat
-              label="Ponto de atenção"
-              name={data.weakestSubcategory.subcategory}
-              accuracy={data.weakestSubcategory.accuracyPercent}
-              tone="text-danger"
-            />
-          )}
         </div>
       )}
-    </Section>
-  );
-}
-
-function HighlightStat({
-  label,
-  name,
-  accuracy,
-  tone,
-}: {
-  label: string;
-  name: string;
-  accuracy: number;
-  tone: "text-success" | "text-danger";
-}) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[14px] text-muted">{label}</p>
-      <p className="mt-1 truncate text-[17px] font-semibold text-foreground">{name}</p>
-      <p className="mt-0.5 text-[15px] text-muted">
-        <span className={`font-semibold tabular-nums ${tone}`}>{Math.round(accuracy)}%</span> de acertos
-      </p>
     </div>
   );
 }
 
-function RecentSessions({ data }: { data: ProfileScoreData }) {
-  const sessions = data.recentCompletedSessionsPreview ?? [];
+/** "Últimos 7 dias ▾": opens a menu with the three periods; `onChange` null shows it inert (locked). */
+function PeriodDropdown({
+  period,
+  onChange,
+}: {
+  period: AnalyticsPeriod;
+  onChange: ((period: AnalyticsPeriod) => void) | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
+      setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const face = (
+    <>
+      <span className="whitespace-nowrap text-[14px] font-semibold text-foreground">{analyticsPeriodLabel(period)}</span>
+      <svg className="shrink-0 text-foreground" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+        <path d="M7 10l5 5 5-5z" />
+      </svg>
+    </>
+  );
+  const faceClass = "flex h-9 shrink-0 items-center rounded-[8px] border border-surface-high pl-3 pr-1.5";
+
+  if (!onChange) return <div className={faceClass}>{face}</div>;
 
   return (
-    <Section>
-      <SectionTitle title="Últimas sessões" count={sessions.length} />
-      <div>
-        {sessions.map((s, i) => (
-          <ListRow
-            key={i}
-            title={s.subcategory}
-            subtitle={s.discipline}
-            trailing={
-              <span className="flex items-baseline gap-2">
-                <span className="text-[14px]">
-                  {s.correctAnswers}/{s.totalQuestions}
-                </span>
-                <span className={`text-[17px] font-semibold ${accuracyClass(s.accuracyPercent)}`}>
-                  {Math.round(s.accuracyPercent)}%
-                </span>
-              </span>
-            }
-          />
-        ))}
-      </div>
-    </Section>
+    <div ref={rootRef} className="relative shrink-0">
+      <button
+        type="button"
+        title="Período"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={cx(faceClass, "transition hover:bg-surface-low")}
+      >
+        {face}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Período"
+          className="absolute right-0 top-full z-30 mt-1 min-w-[200px] overflow-hidden rounded-[10px] border border-border bg-surface py-1 shadow-lg"
+        >
+          {ANALYTICS_PERIODS.map((option) => {
+            const selected = option.value === period;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                onClick={() => {
+                  setOpen(false);
+                  onChange(option.value);
+                }}
+                className={cx(
+                  "flex h-11 w-full items-center gap-3 px-3 text-left text-[15px] text-foreground transition hover:bg-surface-low",
+                  selected ? "font-semibold" : "font-normal",
+                )}
+              >
+                <span className="min-w-0 flex-1">{option.label}</span>
+                {selected && (
+                  <svg className="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
-/** Sparkles line icon, like the app's "auto_awesome" insight glyph. */
-function SparkIcon() {
+/** Resumo / Matérias / Hábitos as underlined text tabs. */
+function SectionTabs({ selected, onChange }: { selected: PerformanceTab; onChange: (tab: PerformanceTab) => void }) {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" />
-      <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
-    </svg>
+    <div role="tablist" aria-label="Seções da análise" className="grid grid-cols-3 border-b border-surface-high">
+      {TABS.map((tab) => {
+        const isSelected = tab.value === selected;
+        return (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            id={`analise-tab-${tab.value}`}
+            aria-selected={isSelected}
+            aria-controls="analise-panel"
+            onClick={() => onChange(tab.value)}
+            className="flex flex-col items-stretch pt-3 transition hover:bg-surface-low"
+          >
+            <span
+              className={cx(
+                "text-center text-[15px] transition-colors",
+                isSelected ? "font-semibold text-foreground" : "font-medium text-muted",
+              )}
+            >
+              {tab.label}
+            </span>
+            <span
+              aria-hidden
+              className={cx("mx-[18px] mt-3 h-0.5 transition-colors duration-200", isSelected ? "bg-foreground" : "bg-transparent")}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Tab bar plus the sections of the selected tab, separated by grey bands. */
+function PerformanceSections({
+  data,
+  tab,
+  today,
+  onTabChange,
+  onMonthChange,
+}: {
+  data: AnalyticsData;
+  tab: PerformanceTab;
+  today: Date;
+  onTabChange: (tab: PerformanceTab) => void;
+  onMonthChange: (month: AnalyticsMonth) => void;
+}) {
+  const sections =
+    tab === "summary"
+      ? [
+          <HeroCard key="hero" summary={data.summary} period={data.period} />,
+          <DailyGoalCard key="goal" goal={data.dailyGoal} />,
+          <OverallAccuracyCard key="accuracy" summary={data.summary} />,
+          <LearningEvolutionCard key="learning" trend={data.trend} />,
+        ]
+      : tab === "subjects"
+        ? [
+            <SubjectPerformanceCard key="subjects" subjects={data.bySubject} />,
+            <DifficultyCard key="difficulty" levels={data.byDifficulty} />,
+            <WeakSkillsCard key="skills" skills={data.weakSkills} />,
+          ]
+        : [
+            <HabitsGrid key="habits" summary={data.summary} />,
+            <AutonomyCard key="autonomy" autonomy={data.autonomy} />,
+            <AutonomyEvolutionCard key="autonomy-trend" trend={data.trend} />,
+            <StudyCalendarCard key="calendar" calendar={data.calendar} today={today} onMonthChange={onMonthChange} />,
+          ];
+
+  return (
+    <div>
+      <SectionTabs selected={tab} onChange={onTabChange} />
+      <div
+        key={tab}
+        id="analise-panel"
+        role="tabpanel"
+        aria-labelledby={`analise-tab-${tab}`}
+        className="transition duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none"
+      >
+        {sections.flatMap((section, index) => (index > 0 ? [<SectionBand key={`band-${index}`} />, section] : [section]))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Locked state (the app's CognixLockedPreview): the Resumo tab with sample
+ * data, blurred and inert, under a lock card. Tapping anywhere on it opens
+ * the plans, as the card button does.
+ */
+function LockedPreview({ today }: { today: Date }) {
+  const exam = useStudyExam(auth.currentUser?.uid ?? null)?.exam ?? null;
+  const preview = previewAnalytics(today, exam);
+  return (
+    <div className="relative">
+      <div aria-hidden inert className="pointer-events-none select-none opacity-50 blur-[5px]">
+        <PerformanceSections data={preview} tab="summary" today={today} onTabChange={() => {}} onMonthChange={() => {}} />
+      </div>
+      <Link href="/assinatura" aria-hidden tabIndex={-1} className="absolute inset-0" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center py-4">
+        <div className="pointer-events-auto mx-5 min-w-0 max-w-[420px] flex-1 rounded-[20px] border border-surface-high bg-surface p-6 text-center">
+          <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-[12px] bg-highlight text-on-highlight">
+            <LockIcon size={22} />
+          </span>
+          <h2 className="mt-4 text-[22px] font-semibold text-foreground">Sua análise completa</h2>
+          <p className="mt-2 text-[15px] leading-[1.4] text-muted">
+            Acompanhe acertos, tempo, autonomia e onde reforçar, dia a dia.
+          </p>
+          <ButtonLink href="/assinatura" block className="mt-5">
+            Ver planos
+          </ButtonLink>
+        </div>
+      </div>
+    </div>
   );
 }

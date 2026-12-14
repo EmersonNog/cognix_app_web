@@ -27,7 +27,40 @@ export function authErrorCode(err: unknown): string {
   return err instanceof FirebaseError ? err.code : "";
 }
 
-export function authErrorMessage(code: string): string {
+/** What the person was doing: account actions get the app's own wording (AuthAction in the app). */
+export type AuthAction = "signIn" | "updatePassword" | "deleteAccount";
+
+/** Account-screen codes and fallbacks (lib/utils/firebase_auth_errors.dart). */
+const ACCOUNT_MESSAGES: Record<Exclude<AuthAction, "signIn">, { messages: Record<string, string>; fallback: string }> = {
+  updatePassword: {
+    messages: {
+      "user-not-found": "E-mail não encontrado.",
+      "wrong-password": "A senha atual informada está incorreta.",
+      "invalid-credential": "A senha atual informada está incorreta.",
+      "weak-password": "A nova senha precisa ser mais forte.",
+      "requires-recent-login": "Confirme sua senha novamente para concluir a alteração.",
+      "missing-email": "Não foi possível identificar o email da conta atual.",
+    },
+    fallback: "Não foi possível atualizar sua senha agora.",
+  },
+  deleteAccount: {
+    messages: {
+      "user-not-found": "E-mail não encontrado.",
+      "wrong-password": "A senha atual informada está incorreta.",
+      "invalid-credential": "A senha atual informada está incorreta.",
+      "requires-recent-login": "Confirme sua identidade novamente antes de excluir a conta.",
+      "user-mismatch": "A conta escolhida não corresponde à sessão atual.",
+      "missing-email": "Não foi possível identificar os dados da conta atual.",
+      "popup-blocked":
+        "O navegador bloqueou a janela de confirmação. Permita pop-ups para este site e tente de novo.",
+    },
+    fallback: "Não foi possível excluir sua conta agora.",
+  },
+};
+
+export function authErrorMessage(code: string, action: AuthAction = "signIn"): string {
   const key = code.replace("auth/", "");
-  return MESSAGES[key] ?? "Ocorreu um erro. Tente novamente.";
+  if (action === "signIn") return MESSAGES[key] ?? "Ocorreu um erro. Tente novamente.";
+  const account = ACCOUNT_MESSAGES[action];
+  return account.messages[key] ?? MESSAGES[key] ?? account.fallback;
 }

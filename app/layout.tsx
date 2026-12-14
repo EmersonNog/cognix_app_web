@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     template: "%s | Cognix",
   },
   description:
-    "Versao web do Cognix com autenticacao modular, interface profissional e base pronta para crescimento por modulos.",
+    "Estude para o ENEM, a OAB e Medicina com questões reais, plano da semana e análise do seu desempenho. Entre na sua conta Cognix.",
 };
 
 // Runs before React hydration to avoid flash of wrong theme
