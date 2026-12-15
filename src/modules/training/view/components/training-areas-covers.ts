@@ -75,7 +75,7 @@ const SUBJECT_FILES: Record<string, string> = {
   espanhol: "espanhol",
   artes: "artes",
   "educacao fisica": "educacao_fisica",
-  matematica: "matematica_geral",
+  "matematica geral": "matematica_geral",
   geometria: "geometria",
   algebra: "algebra",
   estatistica: "estatistica",
