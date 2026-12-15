@@ -34,7 +34,7 @@ export const DEFAULT_STUDY_PLAN_INPUT: StudyPlanInput = {
   priorityDisciplines: [],
 };
 
-/** "Ciências Humanas e suas tecnologias" → "Ciências Humanas" (studyPlanShortName). Display only; the full name is saved. */
+/** "Ciências Humanas e suas Tecnologias" → "Ciências Humanas" (studyPlanShortName). Display only; the full name is saved. */
 export function shortPriorityName(name: string) {
   return name.replace(/ e suas tecnologias$/i, "").replace(", Códigos", "");
 }
