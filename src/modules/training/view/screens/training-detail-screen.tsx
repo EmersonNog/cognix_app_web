@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { auth } from "@/src/lib/firebase";
 import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
+import { useOabArticles } from "@/src/modules/training/controller/use-oab-articles";
 import { useTrainingDetail, type TrainingRoundOverview } from "@/src/modules/training/controller/use-training-detail";
+import { useStudyMode } from "@/src/modules/study-guide/controller/use-study-mode";
 import {
   ROUND_SIZES,
   trainingAreaHref,
@@ -18,6 +20,7 @@ import {
   Chevron,
   ChoiceChips,
   CoverCard,
+  ListRow,
   SectionTitle,
   Stat,
   StatRow,
@@ -26,6 +29,8 @@ import {
 interface Props {
   disciplina: string;
   subcategoria: string;
+  /** Assuntos chosen before arriving (`?assunto=`). */
+  initialTemas: string[];
 }
 
 /**
@@ -33,10 +38,12 @@ interface Props {
  * numbers, the round launcher and visible assunto information; multiple
  * assuntos can be filtered when there are enough questions.
  */
-export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
+export function TrainingDetailScreen({ disciplina, subcategoria, initialTemas }: Props) {
   const uid = auth.currentUser?.uid ?? null;
   const examCheck = useStudyExam(uid);
-  const detail = useTrainingDetail(disciplina, subcategoria, examCheck !== null || uid === null);
+  const detail = useTrainingDetail(disciplina, subcategoria, examCheck !== null || uid === null, initialTemas);
+  const { mode: studyMode } = useStudyMode(uid);
+  const articles = useOabArticles(subcategoria, examCheck?.exam === "oab");
   const totalTemaQuestions = detail.temas.reduce((total, tema) => total + tema.total, 0);
   const canPickTemas = detail.temas.length > 1 && totalTemaQuestions >= 10;
   const showTemaInfo = detail.temas.length === 1 || canPickTemas;
@@ -84,6 +91,9 @@ export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
             chosen={detail.chosenTemas}
             locked={detail.overview?.activeMode != null}
             onChange={detail.chooseTemas}
+            subcategory={subcategoria}
+            // "O que mais cai" lists the most frequent assuntos first.
+            sortByPct={studyMode === "mais_cai"}
           />
         )}
         <RoundSection
@@ -96,6 +106,23 @@ export function TrainingDetailScreen({ disciplina, subcategoria }: Props) {
           // The full simulado covers the whole matéria.
           fullHref={detail.chosenTemas.length === 0 ? sessionHref("full") : null}
         />
+        {articles.length > 0 && (
+          <div>
+            <div className="mb-6 border-t border-border" />
+            <SectionTitle title="Artigos mais cobrados" subtitle={`Os artigos de lei que mais aparecem nas questões de ${subcategoria}.`} />
+            <ol>
+              {articles.map((article) => (
+                <li key={`${article.norma}\u0000${article.artigo}`}>
+                  <ListRow
+                    title={/^art/i.test(article.artigo) ? article.artigo : `Art. ${article.artigo}`}
+                    subtitle={article.norma}
+                    trailing={`${article.questoes.toLocaleString("pt-BR")} ${article.questoes === 1 ? "questão" : "questões"}`}
+                  />
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
 
       <div className="mt-4 border-t border-border pt-2">

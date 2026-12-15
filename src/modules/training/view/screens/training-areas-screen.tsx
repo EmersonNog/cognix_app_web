@@ -16,6 +16,7 @@ import {
   trainingAreaFocusTag,
   trainingSubjectCover,
 } from "@/src/modules/training/view/components/training-areas-covers";
+import { StudyModePanel } from "@/src/modules/study-guide/view/components/study-mode-panel";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
   CoverCard,
@@ -115,6 +116,8 @@ export function TrainingAreasScreen({ area }: { area: string }) {
     <div>
       <PageTitle title="Questões" subtitle={subtitle} />
 
+      <StudyModePanel />
+
       {exam === "enem" && (
         <div className="mb-4">
           <IncludeVestibularesSwitch
@@ -193,6 +196,9 @@ function SelectedArea({
           Áreas
         </Link>
       )}
+
+      {/* Single-area exams open here: the study buttons sit on top, as on the areas grid. */}
+      {!showBack && <StudyModePanel />}
 
       <CoverCard
         src={art.cover}

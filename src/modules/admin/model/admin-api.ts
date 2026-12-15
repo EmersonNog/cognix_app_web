@@ -38,3 +38,18 @@ export function extendAccess(id: number, period: GrantPeriod): Promise<AccessGra
 export function revokeAccess(id: number): Promise<AccessGrant> {
   return api.post<AccessGrant>(`/admin/access-grants/${id}/revoke`);
 }
+
+/** Per exam: students who reported their result and how many were approved. */
+export type ApprovalStat = { exam: string; answered: number; aprovados: number };
+
+export function fetchApprovalStats(): Promise<ApprovalStat[]> {
+  return api
+    .get<{ items?: { exam?: unknown; answered?: unknown; aprovados?: unknown }[] }>("/admin/approval-stats")
+    .then((r) =>
+      (r.items ?? []).map((item) => ({
+        exam: String(item.exam ?? "").trim(),
+        answered: Number(item.answered ?? 0) || 0,
+        aprovados: Number(item.aprovados ?? 0) || 0,
+      })),
+    );
+}

@@ -28,10 +28,19 @@ import type {
   ProfileScoreData,
 } from "@/src/modules/profile/model/profile-types";
 import type { StudyPlanData } from "@/src/modules/study-plan/model/study-plan-types";
+import { useExamGoal } from "@/src/modules/exam/controller/use-exam-goal";
+import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
+import { examCountdownLabel } from "@/src/modules/exam/model/exam-types";
+import { ExamOutcomeDialog } from "@/src/modules/exam/view/components/exam-outcome-dialog";
+import { DEFAULT_ROUND_SIZE, randomSessionHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 
 /** Web twin of the app's Home tab (lib/pages/home/home_tab.dart). */
 export function DashboardScreen() {
   const { profile, recommendations, studyPlan, studyPlanLoading, loading, locked, error } = useDashboard();
+  const uid = auth.currentUser?.uid ?? null;
+  const exam = useStudyExam(uid)?.exam ?? null;
+  const examGoal = useExamGoal();
+  const [outcomeDismissed, setOutcomeDismissed] = useState(false);
 
   if (loading) return <LoadingBlock />;
 
@@ -40,10 +49,21 @@ export function DashboardScreen() {
   if (error) return <MessageBox type="error">{error}</MessageBox>;
 
   const firstName = (auth.currentUser?.displayName ?? "").trim().split(/\s+/)[0];
+  const countdown = exam && examGoal.goal ? examCountdownLabel(examGoal.goal.daysToExam, exam) : null;
 
   return (
     <div>
-      <PageTitle title={firstName ? `Oi, ${firstName}.` : "Oi."} />
+      <PageTitle title={firstName ? `Oi, ${firstName}.` : "Oi."} subtitle={countdown ?? undefined} />
+
+      {/* Asked when the page loads; stays open after the answer to show the reply. */}
+      {examGoal.askOutcomeOnLoad && !outcomeDismissed && (
+        <ExamOutcomeDialog
+          saving={examGoal.saving}
+          saveError={examGoal.saveError}
+          onAnswer={examGoal.reportOutcome}
+          onClose={() => setOutcomeDismissed(true)}
+        />
+      )}
 
       <div>
         <TrainSection />
@@ -347,7 +367,13 @@ function RecommendationRow({
   item: HomeRecommendationItem;
   onNavigate?: () => void;
 }) {
-  const href = `/treino/sessao?disciplina=${encodeURIComponent(item.discipline)}&subcategoria=${encodeURIComponent(item.subcategory)}`;
+  // `random` opens the random round, `tema` the matéria with that assunto chosen; otherwise the matéria's session.
+  const href =
+    item.kind === "random"
+      ? randomSessionHref(DEFAULT_ROUND_SIZE)
+      : item.tema
+        ? trainingDetailHref(item.discipline, item.subcategory, [item.tema])
+        : `/treino/sessao?disciplina=${encodeURIComponent(item.discipline)}&subcategoria=${encodeURIComponent(item.subcategory)}`;
   const critical = item.badgeTone === "critical";
 
   return (

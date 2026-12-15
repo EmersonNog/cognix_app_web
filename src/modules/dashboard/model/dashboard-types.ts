@@ -11,6 +11,9 @@ export interface HomeRecommendationItem {
   accuracyPercent?: number;
   totalAttempts: number;
   totalQuestions: number;
+  /** `random` opens the random round; `subject` the matéria (with `tema` chosen, when given). */
+  kind: "subject" | "random";
+  tema: string | null;
 }
 
 export interface HomeRecommendationsData {

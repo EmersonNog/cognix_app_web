@@ -2,6 +2,7 @@ import { isJsonObject } from "@/src/lib/json";
 import type {
   CompletedSessionResult,
   CompletedSessionReview,
+  OabArticle,
   QuestionAlternative,
   QuestionItem,
   QuestionProgress,
@@ -64,8 +65,22 @@ export function parseQuestionTemas(payload: ApiRecord): QuestionTemaItem[] {
       total: nonNegativeInt(row.total) ?? 0,
       answered: nonNegativeInt(row.answered) ?? 0,
       wrong: nonNegativeInt(row.wrong) ?? 0,
+      pct: nonNegativeInt(row.pct) ?? null,
     }))
     .filter((item) => item.name.length > 0);
+}
+
+/** `GET /questions/articles`: empty until the list has been legally reviewed. */
+export function parseOabArticles(payload: ApiRecord): OabArticle[] {
+  if (!Array.isArray(payload.items)) return [];
+  return payload.items
+    .filter(isApiRecord)
+    .map((row) => ({
+      norma: String(row.norma ?? "").trim(),
+      artigo: String(row.artigo ?? "").trim(),
+      questoes: nonNegativeInt(row.questoes) ?? 0,
+    }))
+    .filter((item) => item.norma.length > 0 && item.artigo.length > 0);
 }
 
 export function parseQuestionRound(
@@ -232,11 +247,11 @@ function parseCorrectRecord(raw: unknown): Record<string, boolean | null> {
 const QUESTION_ID_KEY = /^[1-9]\d*$/;
 
 /** JSON objects (src/lib/json.ts), read with the parsers' loose field access. */
-function isApiRecord(value: unknown): value is ApiRecord {
+export function isApiRecord(value: unknown): value is ApiRecord {
   return isJsonObject(value);
 }
 
-function nonNegativeInt(raw: unknown): number | undefined {
+export function nonNegativeInt(raw: unknown): number | undefined {
   if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") return undefined;
   const value = Number(raw);
   return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : undefined;

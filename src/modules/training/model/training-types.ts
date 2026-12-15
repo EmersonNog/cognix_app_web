@@ -109,6 +109,15 @@ export interface QuestionTemaItem {
   total: number;
   answered: number;
   wrong: number;
+  /** Share of the matéria's questions in recent exams (whole %); null when the matéria has too few. */
+  pct: number | null;
+}
+
+/** `GET /questions/articles` (OAB): a law article and how many questions cite it. */
+export interface OabArticle {
+  norma: string;
+  artigo: string;
+  questoes: number;
 }
 
 /** `GET /questions/round`: one round of unanswered (`new`) or latest-wrong (`review`) questions. */

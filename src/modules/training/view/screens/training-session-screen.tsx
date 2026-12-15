@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTrainingSession } from "@/src/modules/training/controller/use-training-session";
-import { trainingDetailHref } from "@/src/modules/training/model/training-routes";
+import { isRandomSession, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import { TRAIL_CHECKPOINT_SIZE } from "@/src/modules/trail/model/trail-types";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
@@ -47,8 +47,9 @@ const RESTORED_MESSAGES: Record<TrainingSessionMode, string> = {
 /** Question session (pages/training/session): statement, cartão-resposta alternatives, hint, actions. */
 export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSize, temas, trail }: Props) {
   const session = useTrainingSession(disciplina, subcategoria, { mode, roundSize, temas, trail });
-  // Trail sessions return to the trail (app's _close pops back to TrailTab).
-  const detailHref = trail ? "/trilha" : trainingDetailHref(disciplina, subcategoria);
+  // Trail sessions return to the trail (app's _close pops back to TrailTab); the random round to Questões.
+  const random = isRandomSession(disciplina, subcategoria);
+  const detailHref = trail ? "/trilha" : random ? "/treino" : trainingDetailHref(disciplina, subcategoria);
   const [reportOpen, setReportOpen] = useState(false);
   // Question whose report went through: its confirmation shows while it is on screen.
   const [reportedQuestionId, setReportedQuestionId] = useState<number | null>(null);
@@ -76,7 +77,11 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
       <div className="mx-auto max-w-2xl">
         <CloseBar href={detailHref} />
         <p className="py-16 text-center font-[family-name:var(--font-reading)] text-[15px] text-muted">
-          {session.phase === "empty" ? EMPTY_MESSAGES[session.mode] : "Não foi possível carregar as questões."}
+          {session.phase === "empty"
+            ? random
+              ? "Não há questões para sortear agora."
+              : EMPTY_MESSAGES[session.mode]
+            : "Não foi possível carregar as questões."}
         </p>
       </div>
     );
@@ -161,8 +166,10 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
           </div>
         )}
 
-        {/* Like the app (TrainingSessionQuestionCard): one muted line, the discipline only. */}
-        <p className="mb-2 truncate text-[13px] text-muted">{disciplina}</p>
+        {/* Like the app (TrainingSessionQuestionCard): one muted line, the discipline only; a random round names each question's matéria. */}
+        <p className="mb-2 truncate text-[13px] text-muted">
+          {random ? [q.discipline, q.subcategory].filter(Boolean).join(" · ") : disciplina}
+        </p>
         <QuestionContent content={q.statement} />
         {q.alternativesIntroduction?.trim() && (
           <div className="mt-3">

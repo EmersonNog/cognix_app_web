@@ -26,11 +26,12 @@ export interface TrainingRoundOverview {
 /**
  * Subject page (training_detail_screen.dart): progress of the subcategory,
  * the round/review waiting in the saved session and its assuntos.
- * `ready` waits for the student's exam, which decides the question bank.
+ * `ready` waits for the student's exam, which decides the question bank;
+ * `initialTemas` are the assuntos chosen before arriving (`?assunto=`).
  */
-export function useTrainingDetail(discipline: string, subcategory: string, ready: boolean) {
+export function useTrainingDetail(discipline: string, subcategory: string, ready: boolean, initialTemas: string[] = []) {
   const [roundSize, setRoundSize] = useState(DEFAULT_ROUND_SIZE);
-  const [request, setRequest] = useState<{ temas: string[]; key: number }>({ temas: [], key: 0 });
+  const [request, setRequest] = useState<{ temas: string[]; key: number }>(() => ({ temas: initialTemas, key: 0 }));
   const [loaded, setLoaded] = useState<{
     key: number;
     overview: TrainingRoundOverview;

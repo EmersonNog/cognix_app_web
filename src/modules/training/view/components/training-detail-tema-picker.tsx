@@ -15,24 +15,38 @@ export function TemaPicker({
   chosen,
   locked,
   onChange,
+  subcategory,
+  sortByPct,
 }: {
   temas: QuestionTemaItem[];
   /** Empty = all assuntos. */
   chosen: string[];
   locked: boolean;
   onChange: (temas: string[]) => void;
+  /** Matéria name, for "26% das questões de Química". */
+  subcategory: string;
+  /** Study mode "O que mais cai": most frequent assuntos first. */
+  sortByPct: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const singleTema = temas.length === 1 ? temas[0] : null;
   const questionCount = temas.filter((t) => chosen.includes(t.name)).reduce((sum, t) => sum + t.total, 0);
   const title = singleTema?.name ?? (chosen.length === 0 ? "Todos os assuntos" : chosen.length === 1 ? chosen[0] : `${chosen.length} assuntos`);
+  const chosenPct = chosen.length === 1 ? temas.find((t) => t.name === chosen[0])?.pct ?? null : null;
   const caption = singleTema
     ? `${singleTema.total} questões · único assunto disponível`
     : locked
       ? "Termine a rodada em andamento para trocar"
       : chosen.length === 0
         ? "Toque para escolher um ou mais assuntos"
-        : [chosen.length > 1 ? chosen.join(" · ") : null, `${questionCount} questões`].filter(Boolean).join("\n");
+        : [
+            chosen.length > 1 ? chosen.join(" · ") : null,
+            [chosenPct !== null ? `${chosenPct}% das questões de ${subcategory}` : null, `${questionCount} questões`]
+              .filter(Boolean)
+              .join(" · "),
+          ]
+            .filter(Boolean)
+            .join("\n");
 
   return (
     <>
@@ -58,7 +72,8 @@ export function TemaPicker({
       </button>
       {open && (
         <TemaDialog
-          temas={temas}
+          temas={sortByPct ? [...temas].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)) : temas}
+          subcategory={subcategory}
           selected={chosen}
           onClose={() => setOpen(false)}
           onConfirm={(choice) => {
@@ -77,11 +92,13 @@ export function TemaPicker({
  */
 function TemaDialog({
   temas,
+  subcategory,
   selected,
   onClose,
   onConfirm,
 }: {
   temas: QuestionTemaItem[];
+  subcategory: string;
   selected: string[];
   onClose: () => void;
   onConfirm: (temas: string[]) => void;
@@ -127,6 +144,7 @@ function TemaDialog({
             title={tema.name}
             total={tema.total}
             answered={tema.answered}
+            share={tema.pct !== null ? `${tema.pct}% das questões de ${subcategory}` : undefined}
             selected={chosen.includes(tema.name)}
             onToggle={() => toggle(tema.name)}
           />
@@ -140,12 +158,15 @@ function TemaRow({
   title,
   total,
   answered,
+  share,
   selected,
   onToggle,
 }: {
   title: string;
   total: number;
   answered: number;
+  /** "26% das questões de Química", when known. */
+  share?: string;
   selected: boolean;
   onToggle: () => void;
 }) {
@@ -155,12 +176,13 @@ function TemaRow({
       type="button"
       role="checkbox"
       aria-checked={selected}
-      aria-label={`${title}, ${answered} de ${total} questões respondidas`}
+      aria-label={`${title}, ${share ? `${share}, ` : ""}${answered} de ${total} questões respondidas`}
       onClick={onToggle}
       className="flex w-full items-center gap-3 border-b border-border py-3.5 text-left transition last:border-b-0 hover:bg-surface-low"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-semibold leading-[1.25] text-foreground">{title}</span>
+        {share && <span className="mt-0.5 block text-[13px] font-semibold text-foreground">{share}</span>}
         <span className="mt-0.5 block text-[13px] tabular-nums text-muted">
           {answered} de {total} questões respondidas
         </span>

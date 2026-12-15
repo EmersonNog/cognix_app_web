@@ -3,15 +3,29 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/src/lib/firebase";
-import { fetchExamPriorityOptions, saveFirstAccess } from "@/src/modules/exam/model/exam-api";
+import {
+  examDatesError,
+  fetchExamPriorityOptions,
+  saveFirstAccess,
+  type ExamDates,
+} from "@/src/modules/exam/model/exam-api";
 import type { StudyExam } from "@/src/modules/exam/model/exam-types";
 import { setCachedStudyExam } from "@/src/modules/exam/controller/use-study-exam";
 import { MAX_PRIORITY_DISCIPLINES } from "@/src/modules/study-plan/model/study-plan-api";
 import { DEFAULT_STUDY_PLAN_INPUT } from "@/src/modules/study-plan/model/study-plan-options";
 import type { StudyPlanInput } from "@/src/modules/study-plan/model/study-plan-types";
 
-/** The app's `_Step`: the exam first, then each part of the study plan. */
-export const FIRST_ACCESS_STEPS = ["exam", "days", "minutes", "period", "questions", "focus", "priorities"] as const;
+/** The app's `_Step`: the exam and its date first, then each part of the study plan. */
+export const FIRST_ACCESS_STEPS = [
+  "exam",
+  "examDate",
+  "days",
+  "minutes",
+  "period",
+  "questions",
+  "focus",
+  "priorities",
+] as const;
 export type FirstAccessStep = (typeof FIRST_ACCESS_STEPS)[number];
 
 /** Priority options of one exam: loading (absent), loaded, or failed. */
@@ -24,12 +38,17 @@ export type FirstAccess = {
   stepIndex: number;
   isLast: boolean;
   exam: StudyExam | null;
+  /** Exam and result dates ("Quando é a sua prova?"), both optional. */
+  dates: ExamDates;
+  datesError: string | null;
   plan: PlanFields;
   priorities: string[];
   priorityOptions: PriorityOptionsState;
   saving: boolean;
   saveError: boolean;
   chooseExam: (exam: StudyExam) => void;
+  updateDates: (dates: ExamDates) => void;
+  skipDates: () => void;
   updatePlan: (patch: Partial<PlanFields>) => void;
   togglePriority: (option: string) => void;
   retryOptions: () => void;
@@ -38,6 +57,8 @@ export type FirstAccess = {
 };
 
 const NATUREZA_AREA = "ciências da natureza e suas tecnologias";
+
+const NO_DATES: ExamDates = { examDate: null, resultDate: null };
 
 /**
  * First access (FirstAccessScreen): one question per step; everything is saved
@@ -49,6 +70,7 @@ export function useFirstAccess(): FirstAccess {
   const [exam, setExam] = useState<StudyExam | null>(null);
   const [plan, setPlan] = useState<PlanFields>(DEFAULT_STUDY_PLAN_INPUT);
   const [priorities, setPriorities] = useState<string[]>([]);
+  const [dates, setDates] = useState<ExamDates>(NO_DATES);
   const [options, setOptions] = useState<Partial<Record<StudyExam, string[] | "error">>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -57,6 +79,7 @@ export function useFirstAccess(): FirstAccess {
   const currentExam = useRef<StudyExam | null>(null);
 
   const isLast = stepIndex === FIRST_ACCESS_STEPS.length - 1;
+  const datesError = examDatesError(dates);
 
   function optionsFor(target: StudyExam): Promise<string[]> {
     let request = requests.current.get(target);
@@ -128,7 +151,7 @@ export function useFirstAccess(): FirstAccess {
     setSaving(true);
     setSaveError(false);
     try {
-      await saveFirstAccess(chosen, { ...plan, priorityDisciplines: priorities });
+      await saveFirstAccess(chosen, { ...plan, priorityDisciplines: priorities }, dates);
       setCachedStudyExam(uid, chosen);
       // Stays "saving" until the dashboard replaces this page.
       router.replace("/dashboard");
@@ -140,6 +163,7 @@ export function useFirstAccess(): FirstAccess {
 
   function next() {
     if (saving) return;
+    if (FIRST_ACCESS_STEPS[stepIndex] === "examDate" && datesError) return;
     if (!isLast) {
       setStepIndex((i) => Math.min(FIRST_ACCESS_STEPS.length - 1, i + 1));
       return;
@@ -147,17 +171,28 @@ export function useFirstAccess(): FirstAccess {
     void save();
   }
 
+  /** "Ainda não sei": no dates, next step. */
+  function skipDates() {
+    if (saving) return;
+    setDates(NO_DATES);
+    setStepIndex((i) => Math.min(FIRST_ACCESS_STEPS.length - 1, i + 1));
+  }
+
   return {
     step: FIRST_ACCESS_STEPS[stepIndex],
     stepIndex,
     isLast,
     exam,
+    dates,
+    datesError,
     plan,
     priorities,
     priorityOptions: exam ? options[exam] : undefined,
     saving,
     saveError,
     chooseExam,
+    updateDates: setDates,
+    skipDates,
     updatePlan: (patch) => setPlan((prev) => ({ ...prev, ...patch })),
     togglePriority,
     retryOptions,

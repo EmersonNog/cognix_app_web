@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
   DEFAULT_ROUND_SIZE,
+  isRandomSession,
   parseRoundSizeParam,
   parseSessionModeParam,
   parseTemasParam,
@@ -33,7 +34,12 @@ export default async function SessaoPage({
 
   const trail = parseTrailSourceParams(params);
   // A trail unit is a round, a trail checkpoint its own mode; both use the app's default size.
-  const mode = trail ? (trail.kind === "checkpoint" ? "checkpoint" : "round") : parseSessionModeParam(params.modo);
+  // The random round (whole exam) is always a round too.
+  const mode = trail
+    ? (trail.kind === "checkpoint" ? "checkpoint" : "round")
+    : isRandomSession(disciplina, subcategoria)
+      ? "round"
+      : parseSessionModeParam(params.modo);
   if (!trail && mode === "checkpoint") redirect("/trilha");
 
   return (

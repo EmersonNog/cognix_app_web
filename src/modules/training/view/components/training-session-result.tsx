@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useQuestionProgress } from "@/src/modules/training/controller/use-question-progress";
 import type { CheckpointReport } from "@/src/modules/training/controller/use-training-session";
+import { isRandomSession } from "@/src/modules/training/model/training-routes";
 import { SessionActionBar, SessionTopBar } from "@/src/modules/training/view/components/training-session-action-bar";
 import { AnswerBubble } from "@/src/modules/training/view/components/training-session-answer-bubble";
 import { isImageUrl } from "@/src/modules/training/view/components/training-session-content";
@@ -89,8 +90,9 @@ export function SessionResult({
 }) {
   const [gabaritoOpen, setGabaritoOpen] = useState(false);
   const outcomes = questions.map((question) => isCorrect[question.id] ?? null);
-  const title =
-    !subcategory.trim() || subcategory === discipline
+  const title = isRandomSession(discipline, subcategory)
+    ? "Rodada aleatória"
+    : !subcategory.trim() || subcategory === discipline
       ? discipline
       : mode === "round"
         ? `Rodada de ${subcategory}`
@@ -268,7 +270,13 @@ function RoundActions({
   detailHref: string;
   onNext: () => void;
 }) {
-  const { loading, progress } = useQuestionProgress(discipline, subcategory, temas, true);
+  // The random round draws from the whole exam (already-answered questions fill it): always one more.
+  const { loading, progress } = useQuestionProgress(
+    discipline,
+    subcategory,
+    temas,
+    !isRandomSession(discipline, subcategory),
+  );
   const hasMore =
     progress === null ||
     (isReview ? progress.wrong > 0 : progress.answered < progress.total);

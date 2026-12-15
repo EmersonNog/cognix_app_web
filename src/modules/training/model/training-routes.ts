@@ -76,9 +76,33 @@ export function trainingAreaHref(discipline: string): string {
   return `/treino?${new URLSearchParams({ area: discipline })}`;
 }
 
-/** Subject page (app's TrainingDetailScreen). */
-export function trainingDetailHref(discipline: string, subcategory: string): string {
-  return `/treino/materia?${new URLSearchParams({ disciplina: discipline, subcategoria: subcategory })}`;
+/** Subject page (app's TrainingDetailScreen), optionally opened with some assuntos chosen. */
+export function trainingDetailHref(discipline: string, subcategory: string, temas: string[] = []): string {
+  const params = new URLSearchParams({ disciplina: discipline, subcategoria: subcategory });
+  temas.forEach((tema) => params.append("assunto", tema));
+  return `/treino/materia?${params}`;
+}
+
+/**
+ * The random round's session labels (contract): saved like any subject's
+ * session, while each answer keeps its question's own matéria.
+ */
+export const RANDOM_DISCIPLINE = "Aleatório";
+export const RANDOM_SUBCATEGORY = "Prova inteira";
+
+export function isRandomSession(discipline: string, subcategory: string): boolean {
+  return discipline === RANDOM_DISCIPLINE && subcategory === RANDOM_SUBCATEGORY;
+}
+
+/** A round drawn from the whole exam. */
+export function randomSessionHref(roundSize: number): string {
+  return trainingSessionHref({
+    discipline: RANDOM_DISCIPLINE,
+    subcategory: RANDOM_SUBCATEGORY,
+    mode: "round",
+    roundSize,
+    temas: [],
+  });
 }
 
 export function trainingSessionHref({

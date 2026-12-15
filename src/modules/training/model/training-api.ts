@@ -2,6 +2,7 @@ import { api } from "@/src/lib/api-client";
 import {
   normalizeQuestion,
   normalizeSubcategoryItem,
+  parseOabArticles,
   parseQuestionProgress,
   parseQuestionRound,
   parseQuestionTemas,
@@ -9,6 +10,7 @@ import {
 import type {
   AttemptPayload,
   AttemptResult,
+  OabArticle,
   QuestionItem,
   QuestionProgress,
   QuestionReportPayload,
@@ -138,6 +140,23 @@ export function fetchQuestionRound(
   return api
     .get<ApiRecord>(`/questions/round?${params}`)
     .then((res) => parseQuestionRound(res, { mode, size, discipline, subcategory }));
+}
+
+/**
+ * Random round from the student's whole exam (every area and matéria),
+ * unanswered questions first. Each question keeps its own matéria.
+ */
+export function fetchRandomRound(size: number, discipline: string, subcategory: string): Promise<QuestionRound> {
+  return api
+    .get<ApiRecord>(`/questions/random-round?${new URLSearchParams({ size: String(size) })}`)
+    .then((res) => parseQuestionRound(res, { mode: "new", size, discipline, subcategory }));
+}
+
+/** OAB: most cited law articles of a matéria; empty while the list is unreviewed. */
+export function fetchOabArticles(subcategory: string): Promise<OabArticle[]> {
+  return api
+    .get<ApiRecord>(`/questions/articles?${new URLSearchParams({ subcategory })}`)
+    .then(parseOabArticles);
 }
 
 /**

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useIsAdmin } from "@/src/modules/admin/controller/use-is-admin";
 import { useAccessGrants } from "@/src/modules/admin/controller/use-access-grants";
+import { useApprovalStats } from "@/src/modules/admin/controller/use-approval-stats";
+import { EXAM_LABELS, parseStudyExam } from "@/src/modules/exam/model/exam-types";
 import {
   GRANT_DAY_OPTIONS,
   type AccessGrant,
@@ -11,10 +13,12 @@ import {
 import {
   Button,
   ChoiceChips,
+  ListRow,
   LoadingBlock,
   MessageBox,
   Notice,
   PageTitle,
+  SectionTitle,
   Stat,
   StatRow,
   TextField,
@@ -524,11 +528,51 @@ function ExtendDialog({
   );
 }
 
+/** How many students reported their exam result and how many passed, per exam. */
+function ApprovalStatsSection() {
+  const stats = useApprovalStats();
+  return (
+    <section className="mt-10 border-t border-border pt-7">
+      <SectionTitle
+        title="Aprovações"
+        subtitle="Alunos que responderam se foram aprovados depois do resultado da prova."
+      />
+      {stats === undefined ? (
+        <LoadingBlock />
+      ) : stats === null ? (
+        <MessageBox type="error">Não foi possível carregar as aprovações.</MessageBox>
+      ) : stats.length === 0 ? (
+        <p className="text-[15px] text-muted">Ninguém respondeu ainda.</p>
+      ) : (
+        <div>
+          {stats.map((item) => {
+            const exam = parseStudyExam(item.exam);
+            const rate = item.answered > 0 ? `${Math.round((item.aprovados * 100) / item.answered)}%` : "–";
+            return (
+              <ListRow
+                key={item.exam}
+                title={exam ? EXAM_LABELS[exam] : item.exam}
+                subtitle={`${item.aprovados.toLocaleString("pt-BR")} ${item.aprovados === 1 ? "aprovado" : "aprovados"} de ${item.answered.toLocaleString("pt-BR")} ${item.answered === 1 ? "resposta" : "respostas"}`}
+                trailing={<span className="font-semibold text-foreground">{rate}</span>}
+              />
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function AdminAccessScreen() {
   const isAdmin = useIsAdmin();
   if (isAdmin === null) return <LoadingBlock />;
   if (!isAdmin) {
     return <Notice title="Acesso restrito" body="Esta página é só para administradores do Cognix." />;
   }
-  return <AccessPanel />;
+  return (
+    <>
+      <AccessPanel />
+      <ApprovalStatsSection />
+    </>
+  );
 }

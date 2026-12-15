@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useFirstAccess, FIRST_ACCESS_STEPS, type FirstAccess } from "@/src/modules/exam/controller/use-first-access";
 import { isSubjectBased } from "@/src/modules/exam/model/exam-types";
+import { ExamDatesFields } from "@/src/modules/exam/view/components/exam-dates-fields";
 import { ExamOptions } from "@/src/modules/exam/view/components/exam-options";
 import { MAX_PRIORITY_DISCIPLINES } from "@/src/modules/study-plan/model/study-plan-api";
 import {
@@ -65,7 +66,12 @@ export function FirstAccessScreen() {
 
       <div className="grid shrink-0 gap-3 pt-2">
         {flow.saveError && <MessageBox type="error">Não foi possível salvar. Tente de novo.</MessageBox>}
-        <Button block onClick={flow.next} disabled={flow.exam === null} loading={flow.saving}>
+        <Button
+          block
+          onClick={flow.next}
+          disabled={flow.exam === null || (flow.step === "examDate" && flow.datesError !== null)}
+          loading={flow.saving}
+        >
           {flow.isLast ? "Concluir" : "Continuar"}
         </Button>
       </div>
@@ -82,6 +88,21 @@ function StepContent({ flow }: { flow: FirstAccess }) {
           subtitle="Assim o Cognix mostra as questões certas para o seu objetivo."
         >
           <ExamOptions selected={flow.exam} onChange={flow.chooseExam} onTrackChosen={flow.next} />
+        </StepBody>
+      );
+    case "examDate":
+      return (
+        <StepBody
+          title="Quando é a sua prova?"
+          subtitle="Assim a gente conta os dias com você. Dá para mudar depois no plano de estudos."
+        >
+          <div className="grid gap-5">
+            <ExamDatesFields value={flow.dates} onChange={flow.updateDates} />
+            {flow.datesError && <MessageBox type="error">{flow.datesError}</MessageBox>}
+            <TextAction onClick={flow.skipDates} className="justify-self-start">
+              Ainda não sei
+            </TextAction>
+          </div>
         </StepBody>
       );
     case "days":

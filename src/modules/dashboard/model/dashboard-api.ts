@@ -31,6 +31,8 @@ function normalizeRecommendationItem(raw: ApiRecord): HomeRecommendationItem {
         : undefined,
     totalAttempts: Number(raw.total_attempts ?? raw.totalAttempts ?? 0),
     totalQuestions: Number(raw.total_questions ?? raw.totalQuestions ?? 0),
+    kind: raw.kind === "random" ? "random" : "subject",
+    tema: String(raw.tema ?? "").trim() || null,
   };
 }
 
@@ -42,6 +44,6 @@ export function fetchRecommendations(): Promise<HomeRecommendationsData> {
       subtitle: String(res.subtitle ?? "").trim() || "Sem recomendações disponíveis por enquanto.",
       items: (res.items ?? [])
         .map(normalizeRecommendationItem)
-        .filter((item) => item.title.length > 0 && item.discipline.length > 0),
+        .filter((item) => item.title.length > 0 && (item.kind === "random" || item.discipline.length > 0)),
     }));
 }

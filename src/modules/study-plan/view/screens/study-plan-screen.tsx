@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import { ExamGoalSection } from "@/src/modules/exam/view/components/exam-goal-section";
 import { useStudyPlan } from "@/src/modules/study-plan/controller/use-study-plan";
 import { MAX_PRIORITY_DISCIPLINES } from "@/src/modules/study-plan/model/study-plan-api";
 import {
@@ -80,6 +81,8 @@ export function StudyPlanScreen() {
       <PageTitle title="Plano da semana" subtitle={data.configured ? savedStatus(data.updatedAt) : "Ainda não salvo."} />
 
       <WeeklySummary data={displayData} />
+
+      <ExamGoalSection />
 
       <PlanForm
         key={data.updatedAt ?? "new"}
