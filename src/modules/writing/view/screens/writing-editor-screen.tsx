@@ -405,11 +405,13 @@ function WritingEditorBody({
 }
 
 function BackLinks({ themeId, mode }: { themeId: string; mode: "manual" | "foto" }) {
+  const switchTarget = mode === "foto" ? "manual" : "foto";
+  const switchLabel = switchTarget === "foto" ? "Enviar foto" : "Digitar no site";
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 text-[14px]">
+    <div className="mb-5 flex flex-wrap items-center gap-2 text-[14px]">
       <Link
         href={`/redacao/tema?id=${encodeURIComponent(themeId)}`}
-        className="inline-flex h-9 items-center gap-1.5 rounded-[12px] px-2 font-semibold text-foreground transition hover:bg-surface-low"
+        className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-border bg-surface px-3.5 font-semibold text-foreground transition hover:bg-surface-low"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <line x1="19" y1="12" x2="5" y2="12" />
@@ -418,10 +420,21 @@ function BackLinks({ themeId, mode }: { themeId: string; mode: "manual" | "foto"
         Tema
       </Link>
       <Link
-        href={`/redacao/editor?tema=${encodeURIComponent(themeId)}&modo=${mode === "foto" ? "manual" : "foto"}`}
-        className="inline-flex h-9 items-center rounded-[12px] px-2 text-muted transition hover:bg-surface-low hover:text-foreground"
+        href={`/redacao/editor?tema=${encodeURIComponent(themeId)}&modo=${switchTarget}`}
+        className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-foreground bg-foreground px-3.5 font-semibold text-background transition hover:opacity-85"
       >
-        Trocar modo
+        {switchTarget === "foto" ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+            <circle cx="12" cy="13" r="3" />
+          </svg>
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        )}
+        Trocar para: {switchLabel}
       </Link>
     </div>
   );
