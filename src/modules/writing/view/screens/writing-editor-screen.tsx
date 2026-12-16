@@ -113,6 +113,8 @@ function WritingEditor({
   const parsedVersionId = versionId ? Number.parseInt(versionId, 10) : NaN;
   const [initialDraft, setInitialDraft] = useState<WritingDraft | null>(null);
   const [draftLoading, setDraftLoading] = useState(Number.isFinite(parsedVersionId));
+  // Bumped on "Reescrever" so the editor restarts from the corrected draft, like the app.
+  const [editorKey, setEditorKey] = useState(0);
 
   useEffect(() => {
     if (!Number.isFinite(parsedVersionId)) return;
@@ -148,17 +150,30 @@ function WritingEditor({
 
   if (draftLoading) return <LoadingBlock label="Abrindo versão…" />;
 
-  return <WritingEditorBody theme={theme} imageScan={imageScan} initialDraft={initialDraft} />;
+  return (
+    <WritingEditorBody
+      key={editorKey}
+      theme={theme}
+      imageScan={imageScan}
+      initialDraft={initialDraft}
+      onRewrite={(draft) => {
+        setInitialDraft(draft);
+        setEditorKey((current) => current + 1);
+      }}
+    />
+  );
 }
 
 function WritingEditorBody({
   theme,
   imageScan,
   initialDraft,
+  onRewrite,
 }: {
   theme: WritingTheme;
   imageScan: boolean;
   initialDraft: WritingDraft | null;
+  onRewrite: (draft: WritingDraft) => void;
 }) {
   const editor = useWritingEditor(theme, initialDraft);
   const [scanning, setScanning] = useState(false);
@@ -194,14 +209,17 @@ function WritingEditorBody({
     }
   }
 
-  if (editor.feedback) {
+  const feedback = editor.feedback;
+  if (feedback) {
     return (
       <WritingResult
         theme={theme}
-        feedback={editor.feedback}
-        onRewrite={() => {
-          editor.resetAnalysis();
-        }}
+        imageScan={imageScan}
+        feedback={feedback}
+        onRewrite={() =>
+          // The next correction becomes a new version of this submission.
+          onRewrite({ ...editor.draft, submissionId: feedback.submissionId ?? editor.draft.submissionId })
+        }
       />
     );
   }
@@ -615,17 +633,19 @@ function ScanReviewDialog({
 /** Web twin of `WritingResultScreen`: score, competencies, checklist and rewrite suggestions. */
 function WritingResult({
   theme,
+  imageScan,
   feedback,
   onRewrite,
 }: {
   theme: WritingTheme;
+  imageScan: boolean;
   feedback: WritingFeedback;
   onRewrite: () => void;
 }) {
   const met = feedback.checklist.filter((item) => item.completed).length;
   return (
     <div>
-      <BackLinks themeId={theme.id} mode="manual" />
+      <BackLinks themeId={theme.id} mode={imageScan ? "foto" : "manual"} />
       <PageTitle title="Correção" subtitle={theme.title} />
 
       <div className="max-w-3xl">

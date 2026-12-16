@@ -47,7 +47,6 @@ export interface WritingEditorController {
   requiresSubscription: boolean;
   feedback: WritingFeedback | null;
   analyze: () => Promise<void>;
-  resetAnalysis: () => void;
   clearError: () => void;
   applyImageText: (value: string) => void;
 }
@@ -140,11 +139,15 @@ export function useWritingEditor(theme: WritingTheme, initialDraft: WritingDraft
       if (checkRequestId.current !== requestId) return;
       setRemoteChecklist(items);
       setChecklistStatus("checked");
-    } catch {
+    } catch (err: unknown) {
       if (checkRequestId.current !== requestId) return;
-      setRemoteChecklist(localChecklist);
+      setRemoteChecklist(buildWritingChecklist({ ...draft, finalText: composed }));
       setChecklistStatus("fallback");
-      setChecklistError("Não foi possível avaliar com a IA agora. Foi usada a verificação automática.");
+      setChecklistError(
+        err instanceof ApiError && err.isSubscriptionRequired
+          ? "O checklist com IA está disponível com um plano ativo. Foi usada a verificação automática."
+          : "Não foi possível avaliar com a IA agora. Foi usada a verificação automática.",
+      );
     }
   }
 
@@ -206,7 +209,6 @@ export function useWritingEditor(theme: WritingTheme, initialDraft: WritingDraft
     requiresSubscription,
     feedback,
     analyze,
-    resetAnalysis: () => setFeedback(null),
     clearError: () => setError(null),
     applyImageText,
   };
