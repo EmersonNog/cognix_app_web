@@ -29,6 +29,11 @@ import {
 } from "@/src/shared/view/components/cognix-ui";
 import { Dialog } from "@/src/shared/view/components/dialog";
 import { Spinner } from "@/src/shared/view/components/spinner";
+import {
+  WRITING_ANALYSIS_STEPS,
+  WRITING_SCAN_STEPS,
+  WritingAiLoadingScreen,
+} from "@/src/modules/writing/view/components/writing-ai-loading-screen";
 
 interface Props {
   themeId: string;
@@ -380,6 +385,18 @@ function WritingEditorBody({
               editor.applyImageText(textValue);
               setScanReview(null);
             }}
+          />
+        )}
+
+        {(editor.analyzing || scanning) && (
+          <WritingAiLoadingScreen
+            title={scanning ? "Lendo sua redação" : "Corrigindo sua redação"}
+            subtitle={
+              scanning
+                ? "A IA está transformando a foto em texto."
+                : "A IA está avaliando tema, estrutura e competências."
+            }
+            steps={scanning ? WRITING_SCAN_STEPS : WRITING_ANALYSIS_STEPS}
           />
         )}
       </div>
