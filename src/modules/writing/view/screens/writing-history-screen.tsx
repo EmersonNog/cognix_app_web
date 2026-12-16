@@ -25,6 +25,7 @@ import {
   SectionTitle,
   TextAction,
 } from "@/src/shared/view/components/cognix-ui";
+import { WritingBackButton, WritingBackLink } from "@/src/modules/writing/view/components/writing-back-button";
 
 /** Web twin of `WritingHistoryScreen`: every analysed essay, newest first. */
 export function WritingHistoryScreen() {
@@ -82,16 +83,9 @@ export function WritingHistoryScreen() {
 
   return (
     <div>
-      <Link
-        href="/redacao"
-        className="-ml-1 mb-4 inline-flex h-10 items-center gap-1.5 rounded-[14px] px-1 text-[15px] font-semibold text-foreground transition hover:text-muted"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <line x1="19" y1="12" x2="5" y2="12" />
-          <polyline points="12 19 5 12 12 5" />
-        </svg>
-        Redação
-      </Link>
+      <div className="mb-5">
+        <WritingBackLink href="/redacao" label="Redação" />
+      </div>
       <PageTitle title="Suas redações" subtitle={subtitle} />
 
       {loading && <LoadingBlock />}
@@ -244,16 +238,9 @@ export function WritingSubmissionScreen({ submissionId }: { submissionId: number
 
   return (
     <div>
-      <Link
-        href="/redacao/historico"
-        className="-ml-1 mb-4 inline-flex h-10 items-center gap-1.5 rounded-[14px] px-1 text-[15px] font-semibold text-foreground transition hover:text-muted"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <line x1="19" y1="12" x2="5" y2="12" />
-          <polyline points="12 19 5 12 12 5" />
-        </svg>
-        Suas redações
-      </Link>
+      <div className="mb-5">
+        <WritingBackLink href="/redacao/historico" label="Suas redações" />
+      </div>
       <PageTitle title="Versões" subtitle={detail?.theme.title} />
 
       {loading && <LoadingBlock />}
@@ -372,24 +359,14 @@ function WritingVersionScreen({
   const met = feedback.checklist.filter((item) => item.completed).length;
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[12px] px-2 text-[14px] font-semibold text-foreground transition hover:bg-surface-low"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>
-          Versões
-        </button>
-        <Link
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <WritingBackButton onClick={onBack} label="Versões" />
+        <ButtonLink
           href={`/redacao/editor?tema=${encodeURIComponent(theme.id)}&modo=manual&versao=${version.id}`}
-          className="inline-flex h-9 items-center rounded-[12px] px-2 text-[14px] font-semibold text-foreground underline-offset-4 hover:bg-surface-low hover:underline"
+          size="md"
         >
           Reescrever a partir desta versão
-        </Link>
+        </ButtonLink>
       </div>
       <PageTitle title="Correção" subtitle={theme.title} />
 

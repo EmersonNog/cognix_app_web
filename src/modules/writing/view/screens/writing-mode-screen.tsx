@@ -10,6 +10,7 @@ import {
   type WritingTheme,
 } from "@/src/modules/writing/model/writing-types";
 import { ButtonLink, Chevron, LoadingBlock, PageTitle, TextAction } from "@/src/shared/view/components/cognix-ui";
+import { WritingBackLink } from "@/src/modules/writing/view/components/writing-back-button";
 
 /** Web twin of `WritingModeScreen`: chosen theme, then type or send a photo. */
 export function WritingModeScreen() {
@@ -143,15 +144,8 @@ export function WritingModeScreen() {
 
 function BackLink() {
   return (
-    <Link
-      href="/redacao"
-      className="-ml-1 mb-4 inline-flex h-10 items-center gap-1.5 rounded-[14px] px-1 text-[15px] font-semibold text-foreground transition hover:text-muted"
-    >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <line x1="19" y1="12" x2="5" y2="12" />
-        <polyline points="12 19 5 12 12 5" />
-      </svg>
-      Redação
-    </Link>
+    <div className="mb-5">
+      <WritingBackLink href="/redacao" label="Redação" />
+    </div>
   );
 }
