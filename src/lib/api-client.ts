@@ -42,6 +42,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       if (typeof body.detail === "object" && body.detail !== null) {
         code = body.detail.code ?? null;
         userMessage = body.detail.message ?? null;
+      } else if (typeof body.detail === "string" && body.detail.trim().length > 0 && res.status !== 500) {
+        // HTTPException(detail='...') from the API carries the message people should see.
+        userMessage = body.detail;
       } else {
         code = body.code ?? null;
       }
