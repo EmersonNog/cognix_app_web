@@ -65,23 +65,22 @@ export function DashboardScreen() {
         />
       )}
 
-      <div>
-        <TrainSection />
-
-        <WeeklyPlanSection plan={studyPlan} loading={studyPlanLoading} />
-
-        {profile && <WeekSection profile={profile} plan={studyPlan} planLoading={studyPlanLoading} />}
-
-        <RecommendationsSection
-          subtitle={recommendations?.subtitle ?? ""}
-          items={recommendations?.items ?? []}
-        />
-
-        {profile && <ProgressSection profile={profile} />}
-
-        {profile && (profile.recentCompletedSessionsPreview?.length ?? 0) > 0 && (
-          <RecentSessionsSection profile={profile} />
-        )}
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+        <div className="min-w-0">
+          <TrainSection />
+          <WeeklyPlanSection plan={studyPlan} loading={studyPlanLoading} />
+          {profile && <WeekSection profile={profile} plan={studyPlan} planLoading={studyPlanLoading} />}
+          {profile && <ProgressSection profile={profile} />}
+        </div>
+        <div className="min-w-0">
+          <RecommendationsSection
+            subtitle={recommendations?.subtitle ?? ""}
+            items={recommendations?.items ?? []}
+          />
+          {profile && (profile.recentCompletedSessionsPreview?.length ?? 0) > 0 && (
+            <RecentSessionsSection profile={profile} />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -109,8 +108,40 @@ function TrainSection() {
         href="/treino"
         position="60% 40%"
         titleSize={28}
-        className="h-[220px] w-full md:h-[260px]"
+        className="h-[200px] w-full md:h-[230px]"
       />
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Link
+          href="/flashcards"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="5" width="15" height="14" rx="2" />
+              <path d="M7 3h12a2 2 0 0 1 2 2v12" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14.5px] font-semibold text-foreground">Flashcards</span>
+            <span className="block truncate text-[12.5px] text-muted">Revise no seu ritmo</span>
+          </span>
+        </Link>
+        <Link
+          href="/redacao"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14.5px] font-semibold text-foreground">Redação</span>
+            <span className="block truncate text-[12.5px] text-muted">Nota por competência</span>
+          </span>
+        </Link>
+      </div>
     </Section>
   );
 }
@@ -128,8 +159,8 @@ function WeeklyPlanSection({ plan, loading }: { plan: StudyPlanData | null; load
           loading ? "\u00a0" : configured ? `${percent}% da meta da semana` : "Defina quanto quer estudar por semana."
         }
       />
-      {!loading && configured && <ProgressBar value={percent} className="mb-4 md:max-w-[460px]" />}
-      <ButtonLink href="/plano" variant="primary" size="lg" block className="md:w-auto md:min-w-[280px]">
+      {!loading && configured && <ProgressBar value={percent} className="mb-4" />}
+      <ButtonLink href="/plano" variant="primary" size="md" block className="sm:w-auto sm:min-w-[220px]">
         {configured ? "Abrir plano" : "Montar plano"}
       </ButtonLink>
     </Section>
@@ -233,7 +264,7 @@ function WeekSection({
   return (
     <Section>
       <SectionTitle title="Sua semana" />
-      <ul className="flex max-w-[460px] items-start justify-between gap-1">
+      <ul className="flex items-start justify-between gap-1">
         {days.map((day) => (
           <li
             key={day.key}

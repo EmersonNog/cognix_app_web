@@ -43,13 +43,13 @@ export function accuracyTone(percent: number): Tone {
 
 /** Full-width grey band between sections, as native list screens do. */
 export function SectionBand() {
-  return <div aria-hidden className="-mx-5 h-2 bg-surface-container md:-mx-10" />;
+  return <div aria-hidden className="hidden" />;
 }
 
-/** One section drawn straight on the background: heading, optional explanation, content. */
+/** One analysis panel as a desktop card: heading, optional explanation, content. */
 export function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <section className="py-6">
+    <section className="rounded-[18px] border border-border bg-surface-low p-5 sm:p-6">
       <h2 className="text-[20px] font-bold tracking-[-0.3px] text-foreground">{title}</h2>
       {subtitle && <p className="mt-1 text-[13px] leading-[1.35] text-muted">{subtitle}</p>}
       <div className="mt-[18px]">{children}</div>

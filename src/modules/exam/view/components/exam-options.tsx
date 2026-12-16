@@ -87,7 +87,7 @@ export function ExamOptions({
   }
 
   return (
-    <div className="grid gap-3 short:gap-2.5">
+    <div className="grid gap-3 short:gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
       <ExamOption
         cover="/covers/questoes.jpg"
         title="ENEM"
@@ -137,7 +137,7 @@ function ExamOption({
       aria-pressed={opensMore ? undefined : selected}
       aria-label={`${title}. ${subtitle}`}
       onClick={onClick}
-      className={`flex w-full items-center gap-3.5 rounded-[14px] p-3 text-left transition hover:bg-surface-low short:p-2.5 ${
+      className={`flex w-full items-center gap-4 rounded-[16px] border bg-surface-low p-4 text-left transition hover:bg-surface sm:p-5 ${
         selected ? "border-2 border-foreground" : "border border-border"
       }`}
     >
@@ -145,13 +145,13 @@ function ExamOption({
       <img
         src={cover}
         alt=""
-        width={64}
-        height={64}
-        className="h-16 w-16 shrink-0 rounded-[10px] object-cover short:h-14 short:w-14"
+        width={96}
+        height={96}
+        className="h-20 w-20 shrink-0 rounded-[12px] object-cover sm:h-24 sm:w-24"
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-[19px] font-bold leading-tight text-foreground">{title}</span>
-        <span className="mt-0.5 block text-[14px] leading-[1.35] text-muted">{subtitle}</span>
+        <span className="block text-[20px] font-bold leading-tight text-foreground">{title}</span>
+        <span className="mt-1 block text-[14px] leading-[1.45] text-muted">{subtitle}</span>
       </span>
       {opensMore && !selected ? (
         <svg className="shrink-0 text-muted" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

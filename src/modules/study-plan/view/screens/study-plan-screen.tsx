@@ -80,21 +80,31 @@ export function StudyPlanScreen() {
     <div>
       <PageTitle title="Plano da semana" subtitle={data.configured ? savedStatus(data.updatedAt) : "Ainda não salvo."} />
 
-      <WeeklySummary data={displayData} />
-
-      <ExamGoalSection />
-
-      <PlanForm
-        key={data.updatedAt ?? "new"}
-        data={data}
-        priorityOptions={plan.priorityOptions}
-        saving={plan.saving}
-        saveError={plan.saveError}
-        saved={plan.saved}
-        onChange={plan.requestPreview}
-        onReset={plan.clearPreview}
-        onSave={plan.save}
-      />
+      <div className="mt-7 grid items-start gap-8 xl:grid-cols-[minmax(0,1.2fr)_minmax(400px,0.8fr)]">
+        <div className="min-w-0">
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <WeeklySummary data={displayData} />
+          </div>
+          <div className="mt-5 rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <ExamGoalSection />
+          </div>
+        </div>
+        <div className="min-w-0">
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <PlanForm
+              key={data.updatedAt ?? "new"}
+              data={data}
+              priorityOptions={plan.priorityOptions}
+              saving={plan.saving}
+              saveError={plan.saveError}
+              saved={plan.saved}
+              onChange={plan.requestPreview}
+              onReset={plan.clearPreview}
+              onSave={plan.save}
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -188,8 +198,8 @@ function PlanForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-7 border-t border-border pt-7">
-      <div className="grid gap-7">
+    <form onSubmit={handleSubmit}>
+      <div className="grid gap-6">
         <Question title="Quantos dias por semana?">
           <ChoiceChips
             ariaLabel="Dias por semana"
@@ -221,7 +231,7 @@ function PlanForm({
         </Question>
       </div>
 
-      <div className="mt-7 grid gap-7 border-t border-border pt-7">
+      <div className="mt-6 grid gap-6 border-t border-border pt-6">
         <Question title="Meta de questões na semana">
           <ChoiceChips
             ariaLabel="Meta de questões na semana"
@@ -238,7 +248,7 @@ function PlanForm({
       </div>
 
       {priorityOptions && (
-        <div className="mt-7 border-t border-border pt-7">
+        <div className="mt-6 border-t border-border pt-6">
           <PriorityPicker
             exam={priorityOptions.exam}
             options={priorityOptions.options}
@@ -248,21 +258,23 @@ function PlanForm({
         </div>
       )}
 
-      <div className="mt-7 grid gap-3 border-t border-border pt-6">
+      <div className="mt-6 grid gap-3 border-t border-border pt-6">
         {saveError && (
           <MessageBox type="error">Não foi possível salvar seu plano agora. Tente novamente.</MessageBox>
         )}
         {saved && !dirty && (
           <MessageBox type="success">Plano de estudos salvo. Sua semana já foi atualizada.</MessageBox>
         )}
-        <Button type="submit" block loading={saving}>
-          Salvar plano
-        </Button>
-        {dirty && !saving && (
-          <TextAction onClick={reset} className="justify-self-center">
-            Desfazer alterações
-          </TextAction>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" size="md" loading={saving} className="sm:min-w-[180px]">
+            Salvar plano
+          </Button>
+          {dirty && !saving && (
+            <TextAction onClick={reset}>
+              Desfazer alterações
+            </TextAction>
+          )}
+        </div>
       </div>
     </form>
   );

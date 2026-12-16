@@ -27,6 +27,7 @@ function studyModeFor(uid: string): Promise<StudyMode | null> {
 /**
  * The study mode chosen in Questões (`undefined` while loading). `choose`
  * shows the new mode at once and saves it; a failed save goes back.
+ * Resolves to whether the choice was saved.
  */
 export function useStudyMode(uid: string | null) {
   const [loaded, setLoaded] = useState<{ uid: string; mode: StudyMode | null } | null>(null);
@@ -45,8 +46,9 @@ export function useStudyMode(uid: string | null) {
 
   const mode = uid && loaded?.uid === uid ? loaded.mode : undefined;
 
-  async function choose(next: StudyMode) {
-    if (!uid || next === mode) return;
+  async function choose(next: StudyMode): Promise<boolean> {
+    if (!uid) return false;
+    if (next === mode) return true;
     const previous = mode ?? null;
     setSaveError(false);
     setLoaded({ uid, mode: next });
@@ -54,9 +56,11 @@ export function useStudyMode(uid: string | null) {
       const saved = await saveStudyMode(next);
       cached = { uid, promise: Promise.resolve(saved) };
       setLoaded({ uid, mode: saved });
+      return true;
     } catch {
       setSaveError(true);
       setLoaded({ uid, mode: previous });
+      return false;
     }
   }
 

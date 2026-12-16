@@ -161,7 +161,7 @@ export function ProfileScreen() {
   return (
     <div>
       <Section>
-        <div className="flex items-center gap-[18px]">
+        <div className="flex items-center gap-[18px] rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
           <button
             type="button"
             onClick={() => setShowStore(true)}
@@ -191,19 +191,22 @@ export function ProfileScreen() {
         </div>
       </Section>
 
-      <Section>
-        <ScoreBlock data={data} />
-      </Section>
-
-      <Section>
-        <RhythmBlock data={data} />
-      </Section>
-
-      <Section>
-        <DisciplinesBlock data={data} exam={examCheck?.exam ?? "enem"} />
-      </Section>
-
-      <ProfileLinks examTitle={examTitle} />
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
+        <div className="min-w-0">
+          <Section className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <ScoreBlock data={data} />
+          </Section>
+          <Section className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <RhythmBlock data={data} />
+          </Section>
+          <ProfileLinks examTitle={examTitle} />
+        </div>
+        <div className="min-w-0">
+          <Section className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <DisciplinesBlock data={data} exam={examCheck?.exam ?? "enem"} />
+          </Section>
+        </div>
+      </div>
 
       {showStore && (
         <AvatarStore
@@ -357,8 +360,8 @@ function DisciplinesBlock({ data, exam }: { data: ProfileScoreData; exam: StudyE
         <ul className="divide-y divide-border">
           {visible.map((row) => (
             <li key={row.name} className="flex items-center justify-between gap-4 py-3.5">
-              <span className="min-w-0 text-[16px] font-semibold text-foreground">{row.name}</span>
-              <span className={`text-[16px] font-semibold tabular-nums ${row.count === 0 ? "text-muted" : "text-foreground"}`}>
+              <span className="min-w-0 text-[15px] font-semibold text-foreground">{row.name}</span>
+              <span className={`text-[15px] font-semibold tabular-nums ${row.count === 0 ? "text-muted" : "text-foreground"}`}>
                 {row.count.toLocaleString("pt-BR")}
               </span>
             </li>

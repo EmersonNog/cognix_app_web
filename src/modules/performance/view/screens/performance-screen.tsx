@@ -18,7 +18,7 @@ import {
   HabitsGrid,
   StudyCalendarCard,
 } from "@/src/modules/performance/view/components/performance-habits";
-import { cx, SectionBand } from "@/src/modules/performance/view/components/performance-parts";
+import { cx } from "@/src/modules/performance/view/components/performance-parts";
 import {
   DifficultyCard,
   SubjectPerformanceCard,
@@ -185,7 +185,7 @@ function PeriodDropdown({
 /** Resumo / Matérias / Hábitos as underlined text tabs. */
 function SectionTabs({ selected, onChange }: { selected: PerformanceTab; onChange: (tab: PerformanceTab) => void }) {
   return (
-    <div role="tablist" aria-label="Seções da análise" className="grid grid-cols-3 border-b border-surface-high">
+    <div role="tablist" aria-label="Seções da análise" className="flex gap-7 border-b border-surface-high">
       {TABS.map((tab) => {
         const isSelected = tab.value === selected;
         return (
@@ -197,19 +197,15 @@ function SectionTabs({ selected, onChange }: { selected: PerformanceTab; onChang
             aria-selected={isSelected}
             aria-controls="analise-panel"
             onClick={() => onChange(tab.value)}
-            className="flex flex-col items-stretch pt-3 transition hover:bg-surface-low"
+            className="relative pb-3 text-[15px] transition-colors hover:text-foreground"
           >
-            <span
-              className={cx(
-                "text-center text-[15px] transition-colors",
-                isSelected ? "font-semibold text-foreground" : "font-medium text-muted",
-              )}
-            >
-              {tab.label}
-            </span>
+            <span className={isSelected ? "font-semibold text-foreground" : "font-medium text-muted"}>{tab.label}</span>
             <span
               aria-hidden
-              className={cx("mx-[18px] mt-3 h-0.5 transition-colors duration-200", isSelected ? "bg-foreground" : "bg-transparent")}
+              className={cx(
+                "absolute inset-x-0 bottom-0 h-0.5 transition-colors duration-200",
+                isSelected ? "bg-foreground" : "bg-transparent",
+              )}
             />
           </button>
         );
@@ -235,35 +231,51 @@ function PerformanceSections({
   const sections =
     tab === "summary"
       ? [
-          <HeroCard key="hero" summary={data.summary} period={data.period} />,
-          <DailyGoalCard key="goal" goal={data.dailyGoal} />,
-          <OverallAccuracyCard key="accuracy" summary={data.summary} />,
-          <LearningEvolutionCard key="learning" trend={data.trend} />,
+          { wide: true, content: <HeroCard key="hero" summary={data.summary} period={data.period} /> },
+          { wide: false, content: <DailyGoalCard key="goal" goal={data.dailyGoal} /> },
+          { wide: false, content: <OverallAccuracyCard key="accuracy" summary={data.summary} /> },
+          { wide: true, content: <LearningEvolutionCard key="learning" trend={data.trend} /> },
         ]
       : tab === "subjects"
         ? [
-            <SubjectPerformanceCard key="subjects" subjects={data.bySubject} />,
-            <DifficultyCard key="difficulty" levels={data.byDifficulty} />,
-            <WeakSkillsCard key="skills" skills={data.weakSkills} />,
+            { wide: true, content: <SubjectPerformanceCard key="subjects" subjects={data.bySubject} /> },
+            { wide: false, content: <DifficultyCard key="difficulty" levels={data.byDifficulty} /> },
+            { wide: false, content: <WeakSkillsCard key="skills" skills={data.weakSkills} /> },
           ]
         : [
-            <HabitsGrid key="habits" summary={data.summary} />,
-            <AutonomyCard key="autonomy" autonomy={data.autonomy} />,
-            <AutonomyEvolutionCard key="autonomy-trend" trend={data.trend} />,
-            <StudyCalendarCard key="calendar" calendar={data.calendar} today={today} onMonthChange={onMonthChange} />,
+            { wide: false, content: <HabitsGrid key="habits" summary={data.summary} /> },
+            { wide: false, content: <AutonomyCard key="autonomy" autonomy={data.autonomy} /> },
+            { wide: false, content: <AutonomyEvolutionCard key="autonomy-trend" trend={data.trend} /> },
+            {
+              wide: true,
+              content: (
+                <StudyCalendarCard
+                  key="calendar"
+                  calendar={data.calendar}
+                  today={today}
+                  onMonthChange={onMonthChange}
+                />
+              ),
+            },
           ];
 
   return (
     <div>
-      <SectionTabs selected={tab} onChange={onTabChange} />
+      <div className="mt-4">
+        <SectionTabs selected={tab} onChange={onTabChange} />
+      </div>
       <div
         key={tab}
         id="analise-panel"
         role="tabpanel"
         aria-labelledby={`analise-tab-${tab}`}
-        className="transition duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none"
+        className="mt-5 grid items-start gap-5 transition duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none xl:grid-cols-2"
       >
-        {sections.flatMap((section, index) => (index > 0 ? [<SectionBand key={`band-${index}`} />, section] : [section]))}
+        {sections.map((section, index) => (
+          <div key={index} className={section.wide ? "xl:col-span-2" : undefined}>
+            {section.content}
+          </div>
+        ))}
       </div>
     </div>
   );

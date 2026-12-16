@@ -1,0 +1,48 @@
+.flip {
+  transform-style: preserve-3d;
+}
+
+.face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.faceBack {
+  transform: rotateY(180deg);
+}
+
+.leaveCorrect {
+  animation: leaveCorrect 280ms cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+}
+
+.leaveWrong {
+  animation: leaveWrong 280ms cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+}
+
+@keyframes leaveCorrect {
+  0% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120px) rotate(7deg);
+  }
+}
+
+@keyframes leaveWrong {
+  0% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-120px) rotate(-7deg);
+  }
+}

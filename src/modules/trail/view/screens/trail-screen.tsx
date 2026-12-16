@@ -110,7 +110,7 @@ export function TrailScreen() {
   const topBarLabel = trail?.shortTitle.split(" ").at(-1) ?? (slug ? areaLabel(slug) : "Trilha");
 
   return (
-    <div className="mx-auto w-full max-w-[480px]">
+    <div className="mx-auto w-full max-w-[1180px]">
       {/* Top bar and banner stay put while the path scrolls, as in the app. */}
       <div data-trail-header className="sticky top-0 z-20 -mt-2 bg-background pt-2">
         <TopBar
@@ -152,7 +152,7 @@ export function TrailScreen() {
         <div
           key={toast.id}
           role="status"
-          className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[14px] bg-foreground px-4 py-3 text-[15px] leading-[1.4] text-background shadow-lg md:bottom-8 md:left-[calc(15rem+1rem)]"
+          className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[14px] bg-foreground px-4 py-3 text-[15px] leading-[1.4] text-background shadow-lg md:bottom-8 md:left-[calc(15rem+1rem)] md:right-8 md:mx-0 md:ml-auto"
         >
           {toast.text}
         </div>
@@ -290,7 +290,7 @@ function TopBar({
   const coinsLabel = Number.isInteger(coins) ? coins.toFixed(0) : coins.toFixed(1).replace(".", ",");
   const streak = stats?.streakDays ?? 0;
   return (
-    <div className="flex items-center gap-1.5 pb-2.5 pt-2 min-[390px]:gap-2">
+    <div className="flex items-center gap-1.5 pb-2.5 pt-2 sm:gap-3">
       {onAreaTap ? (
         <button type="button" onClick={onAreaTap} className={CHIP_CLASS} aria-haspopup="dialog">
           {label}
@@ -332,7 +332,7 @@ function TopBar({
 }
 
 const CHIP_CLASS =
-  "inline-flex h-10 shrink-0 items-center rounded-[14px] border-[1.5px] border-surface-high px-2.5 text-[15px] font-semibold text-foreground transition hover:bg-surface-low min-[390px]:px-3";
+  "inline-flex h-10 shrink-0 items-center rounded-[14px] border-[1.5px] border-surface-high px-3 text-[15px] font-semibold text-foreground transition hover:bg-surface-low";
 
 /** Lime card with the current unit and its details button (_UnitBanner). */
 function UnitBanner({ trail, onGuideTap }: { trail: TrailDetail; onGuideTap: () => void }) {

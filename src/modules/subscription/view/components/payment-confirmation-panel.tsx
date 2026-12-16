@@ -21,24 +21,26 @@ export function PaymentConfirmationPanel({
 
   if (phase === "active") {
     return (
-      <div className="max-w-xl">
-        <StatusHeader
-          kicker="Pagamento confirmado"
-          tag="Ativa"
-          tone="active"
-          title="Assinatura ativa"
-          description={`Seu ${planName} está liberado. Todos os recursos do Cognix já estão disponíveis.`}
-        />
-        <ButtonLink href="/dashboard" block className="mt-6">
-          Ir para o início
-        </ButtonLink>
+      <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+          <StatusHeader
+            kicker="Pagamento confirmado"
+            tag="Ativa"
+            tone="active"
+            title="Assinatura ativa"
+            description={`Seu ${planName} está liberado. Todos os recursos do Cognix já estão disponíveis.`}
+          />
+          <ButtonLink href="/dashboard" size="md">
+            Ir para o início
+          </ButtonLink>
+        </div>
       </div>
     );
   }
 
   if (phase === "timeout") {
     return (
-      <div className="max-w-xl">
+      <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
         <StatusHeader
           kicker="Pagamento"
           tag="Em processamento"
@@ -46,18 +48,20 @@ export function PaymentConfirmationPanel({
           title="Pagamento recebido"
           description="A confirmação da AbacatePay ainda não chegou. Isso pode levar alguns minutos. Seu acesso é liberado automaticamente na conta deste e-mail."
         />
-        <Button block className="mt-6" onClick={onRetry}>
-          Verificar de novo
-        </Button>
-        <ButtonLink href="/dashboard" variant="outline" block className="mt-3">
-          Ir para o início
-        </ButtonLink>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button size="md" onClick={onRetry}>
+            Verificar de novo
+          </Button>
+          <ButtonLink href="/dashboard" variant="outline" size="md">
+            Ir para o início
+          </ButtonLink>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-xl">
+    <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
       <StatusHeader
         kicker="Pagamento"
         tag="Confirmando"

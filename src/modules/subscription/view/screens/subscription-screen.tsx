@@ -50,9 +50,9 @@ export function SubscriptionScreen() {
     return (
       <div>
         <PageTitle title="Assinatura" />
-        <div className="max-w-xl">
+        <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
           <MessageBox type="error">Não foi possível carregar sua assinatura.</MessageBox>
-          <Button variant="outline" className="mt-4" loading={subscription.refreshing} onClick={() => void subscription.refresh()}>
+          <Button variant="outline" size="md" className="mt-4" loading={subscription.refreshing} onClick={() => void subscription.refresh()}>
             Tentar de novo
           </Button>
         </div>
@@ -85,7 +85,7 @@ export function SubscriptionScreen() {
         subtitle="Acesso completo: todas as questões, trilhas, análise, plano de estudos e redação com IA."
       />
       {status.accessStatus === "trial" && (
-        <div className="mb-7 max-w-xl">
+        <div className="mb-7">
           <MessageBox>
             {trialEnd
               ? `Sua Experiência Cognix vai até ${trialEnd}. Assine para continuar com acesso completo depois disso.`

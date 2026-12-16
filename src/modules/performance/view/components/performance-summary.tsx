@@ -34,32 +34,36 @@ import {
 export function HeroCard({ summary, period }: { summary: AnalyticsSummary; period: AnalyticsPeriod }) {
   const { accuracyPercent: accuracy, answeredDelta, accuracyDeltaPoints: accuracyDelta } = summary;
   return (
-    <section className="pb-7 pt-5">
-      <p className="text-[14px] text-muted">{period === "all" ? "Desde o começo" : analyticsPeriodLabel(period)}</p>
-      <p className="mt-1.5 text-[64px] font-extrabold leading-none tracking-[-2px] tabular-nums text-foreground">
-        {formatCount(summary.answered)}
-      </p>
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5">
-        <span className="text-[14px] text-muted">Questões resolvidas</span>
-        {answeredDelta != null && (
-          <Trend change={answeredDelta} text={answeredDelta === 0 ? "igual" : `${Math.abs(answeredDelta)} vs anterior`} />
-        )}
-      </p>
-      <div className="mt-6 grid grid-cols-3 gap-2">
-        <HeroStat
-          value={accuracy == null ? "–" : formatPercent(accuracy)}
-          label="Taxa de acerto"
-          trend={
-            accuracyDelta == null ? null : (
-              <Trend
-                change={accuracyDelta}
-                text={Math.abs(accuracyDelta) < 0.05 ? "estável" : `${formatDecimal(Math.abs(accuracyDelta))} p.p.`}
-              />
-            )
-          }
-        />
-        <HeroStat value={formatCount(summary.correct)} label="Acertos" tone="text-success" />
-        <HeroStat value={formatCount(summary.wrong)} label="Erros" tone="text-danger" />
+    <section className="rounded-[18px] border border-border bg-surface-low p-5 sm:p-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)] lg:items-end">
+        <div>
+          <p className="text-[14px] text-muted">{period === "all" ? "Desde o começo" : analyticsPeriodLabel(period)}</p>
+          <p className="mt-1.5 text-[58px] font-extrabold leading-none tracking-[-2px] tabular-nums text-foreground">
+            {formatCount(summary.answered)}
+          </p>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5">
+            <span className="text-[14px] text-muted">Questões resolvidas</span>
+            {answeredDelta != null && (
+              <Trend change={answeredDelta} text={answeredDelta === 0 ? "igual" : `${Math.abs(answeredDelta)} vs anterior`} />
+            )}
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-3 border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+          <HeroStat
+            value={accuracy == null ? "–" : formatPercent(accuracy)}
+            label="Taxa de acerto"
+            trend={
+              accuracyDelta == null ? null : (
+                <Trend
+                  change={accuracyDelta}
+                  text={Math.abs(accuracyDelta) < 0.05 ? "estável" : `${formatDecimal(Math.abs(accuracyDelta))} p.p.`}
+                />
+              )
+            }
+          />
+          <HeroStat value={formatCount(summary.correct)} label="Acertos" tone="text-success" />
+          <HeroStat value={formatCount(summary.wrong)} label="Erros" tone="text-danger" />
+        </div>
       </div>
     </section>
   );

@@ -61,6 +61,15 @@ const MAIN_ITEMS: NavItem[] = [
     ),
   },
   {
+    href: "/chat",
+    label: "Chat",
+    icon: (
+      <Icon>
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </Icon>
+    ),
+  },
+  {
     href: "/desempenho",
     label: "Desempenho",
     tabLabel: "Análise",
@@ -255,7 +264,7 @@ export function AppSidebar({ user, showTabBar }: { user: User; showTabBar: boole
         <nav
           aria-label="Seções"
           data-tab-bar
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-8 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {MAIN_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);

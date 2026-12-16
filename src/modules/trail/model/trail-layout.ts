@@ -88,6 +88,10 @@ function buildEntries(trail: TrailDetail): TrailEntry[] {
 /** Absolute positions for every entry, for a canvas `width` wide (app's TrailLayout.compute). */
 export function computeTrailLayout(trail: TrailDetail, width: number): TrailLayout {
   const stickers = trailStickersFor(trail.slug);
+  const desktop = width >= 720;
+  const amplitude = desktop ? 140 : AMPLITUDE;
+  const stickerOffset = desktop ? 180 : STICKER_OFFSET;
+  const nodeStep = desktop ? 112 : NODE_STEP;
   const centerX = width / 2;
   const items: TrailLayoutItem[] = [];
   let y = TOP;
@@ -102,7 +106,7 @@ export function computeTrailLayout(trail: TrailDetail, width: number): TrailLayo
       continue;
     }
     if (entry.node.state === "current") y += BUBBLE_SPACE;
-    const dx = Math.sin(nodeIndex * 0.95) * AMPLITUDE;
+    const dx = Math.sin(nodeIndex * 0.95) * amplitude;
     const center = { x: centerX + dx, y: y + 36 };
     items.push({ type: "node", node: entry.node, ...center });
     if (entry.node.state === "current") currentNodeY = center.y;
@@ -112,13 +116,13 @@ export function computeTrailLayout(trail: TrailDetail, width: number): TrailLayo
       items.push({
         type: "sticker",
         sticker: stickers[stickerIndex % stickers.length],
-        x: centerX + side * STICKER_OFFSET,
+        x: centerX + side * stickerOffset,
         y: center.y + 8,
       });
       stickerIndex++;
     }
     nodeIndex++;
-    y += NODE_STEP;
+    y += nodeStep;
   }
   return { items, width, height: y + 120, currentNodeY };
 }

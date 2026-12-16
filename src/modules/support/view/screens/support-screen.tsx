@@ -16,7 +16,7 @@ export function SupportScreen() {
   const faq = useSupportFaq();
 
   return (
-    <div className="mx-auto w-full max-w-xl pb-10">
+    <div>
       <Link
         href="/perfil"
         aria-label="Voltar"
@@ -31,36 +31,44 @@ export function SupportScreen() {
 
       <PageTitle title="Suporte e ajuda" />
 
-      <div className="-mt-2">
-        <LinkRow href="/plano" icon={<EventNoteIcon />} title="Plano da semana" subtitle="Dias, tempo, metas e prioridades." />
-        <div className="h-px bg-surface-high" />
-        <LinkRow
-          href="/desempenho"
-          icon={<BarChartIcon />}
-          title="Seu desempenho"
-          subtitle="Acertos, tempo, autonomia e onde reforçar, dia a dia."
-        />
-      </div>
-
-      <div className="my-6 h-px bg-surface-high" />
-
-      <h2 className="text-[22px] font-semibold text-foreground">Perguntas frequentes</h2>
-      {SUPPORT_FAQ_ITEMS.map((item, index) => (
-        <Fragment key={item.key}>
-          {(index === 0 || SUPPORT_FAQ_ITEMS[index - 1].topic !== item.topic) && (
-            <p className={`mb-2.5 text-[14px] font-semibold text-muted ${index === 0 ? "mt-3.5" : "mt-[22px]"}`}>
-              {FAQ_TOPIC_LABEL[item.topic]}
-            </p>
-          )}
-          <div ref={index === faq.initialIndex ? faq.initialCardRef : undefined}>
-            <FaqCard item={item} expanded={faq.expandedIndex === index} onToggle={() => faq.toggle(index)} />
+      <div className="mt-7 grid items-start gap-8 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.7fr)]">
+        <div className="min-w-0">
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <h2 className="text-[22px] font-semibold text-foreground">Perguntas frequentes</h2>
+            {SUPPORT_FAQ_ITEMS.map((item, index) => (
+              <Fragment key={item.key}>
+                {(index === 0 || SUPPORT_FAQ_ITEMS[index - 1].topic !== item.topic) && (
+                  <p className={`mb-2.5 text-[14px] font-semibold text-muted ${index === 0 ? "mt-3.5" : "mt-[22px]"}`}>
+                    {FAQ_TOPIC_LABEL[item.topic]}
+                  </p>
+                )}
+                <div ref={index === faq.initialIndex ? faq.initialCardRef : undefined}>
+                  <FaqCard item={item} expanded={faq.expandedIndex === index} onToggle={() => faq.toggle(index)} />
+                </div>
+              </Fragment>
+            ))}
           </div>
-        </Fragment>
-      ))}
+        </div>
 
-      <div className="my-6 h-px bg-surface-high" />
-
-      <AboutApp />
+        <aside className="grid min-w-0 gap-5">
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <h2 className="text-[20px] font-semibold text-foreground">Atalhos</h2>
+            <div className="mt-3">
+              <LinkRow href="/plano" icon={<EventNoteIcon />} title="Plano da semana" subtitle="Dias, tempo, metas e prioridades." />
+              <div className="h-px bg-surface-high" />
+              <LinkRow
+                href="/desempenho"
+                icon={<BarChartIcon />}
+                title="Seu desempenho"
+                subtitle="Acertos, tempo, autonomia e onde reforçar, dia a dia."
+              />
+            </div>
+          </div>
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <AboutApp />
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

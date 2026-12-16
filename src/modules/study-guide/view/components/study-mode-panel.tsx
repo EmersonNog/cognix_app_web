@@ -25,67 +25,133 @@ import {
   ChoiceChips,
   MessageBox,
   ProgressBar,
-  SectionTitle,
   TextAction,
 } from "@/src/shared/view/components/cognix-ui";
 import { Spinner } from "@/src/shared/view/components/spinner";
 
 /** Rows of "O que mais cai" shown at first and added by "Ver mais". */
-const INCIDENCE_PAGE = 10;
+const INCIDENCE_PAGE = 6;
 
 /**
  * Top of Questões (contract "Estudo guiado"): the three study buttons, saved
- * with `PUT /users/study-mode`, then the chosen mode's content. Without a
- * choice only the buttons show. The area/subject grid follows unchanged.
+ * with `PUT /users/study-mode`, then the chosen mode's content. The panel
+ * starts compact; clicking a mode opens its content and clicking the active
+ * mode again collapses it without clearing the saved preference. The
+ * area/subject grid follows.
  */
 export function StudyModePanel() {
   const uid = auth.currentUser?.uid ?? null;
   const { mode, saveError, choose } = useStudyMode(uid);
+  const [expanded, setExpanded] = useState(false);
+
+  async function onSelect(next: StudyMode) {
+    if (next === mode) {
+      setExpanded((current) => !current);
+      return;
+    }
+    setExpanded(true);
+    const saved = await choose(next);
+    if (!saved) setExpanded(false);
+  }
 
   return (
-    <section aria-label="Como você quer estudar" className="mb-7 border-b border-border pb-7">
-      <StudyModeButtons value={mode ?? null} disabled={mode === undefined} onChange={(next) => void choose(next)} />
+    <section aria-label="Como você quer estudar">
+      <StudyModeButtons
+        value={mode ?? null}
+        expanded={expanded}
+        disabled={mode === undefined}
+        onChange={(next) => void onSelect(next)}
+      />
       {saveError && (
         <div className="mt-3">
           <MessageBox type="error">Não foi possível salvar sua escolha. Tente de novo.</MessageBox>
         </div>
       )}
-      {mode === "mais_cai" && <MaisCaiSection />}
-      {mode === "edital" && <EditalSection />}
-      {mode === "aleatorio" && <RandomSection />}
+      {expanded && mode === "mais_cai" && (
+        <div className="mt-4 rounded-[16px] border border-border bg-surface p-4">
+          <MaisCaiSection />
+        </div>
+      )}
+      {expanded && mode === "edital" && (
+        <div className="mt-4 rounded-[16px] border border-border bg-surface p-4">
+          <EditalSection />
+        </div>
+      )}
+      {expanded && mode === "aleatorio" && (
+        <div className="mt-4 rounded-[16px] border border-border bg-surface p-4">
+          <RandomSection />
+        </div>
+      )}
     </section>
   );
 }
 
-/** Three equal buttons; the chosen one is grafite-filled like the kit's chips. */
+/** Desktop-first mode cards; the chosen one is grafite-filled and shows its state. */
 function StudyModeButtons({
   value,
+  expanded,
   disabled,
   onChange,
 }: {
   value: StudyMode | null;
+  expanded: boolean;
   disabled: boolean;
   onChange: (mode: StudyMode) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="Modo de estudo" className="grid grid-cols-3 gap-2">
+    <div role="group" aria-label="Modo de estudo" className="grid gap-2">
       {STUDY_MODES.map((mode) => {
         const selected = mode === value;
+        const description =
+          mode === "mais_cai"
+            ? "Assuntos com maior incidência"
+            : mode === "edital"
+              ? "Cobertura completa do edital"
+              : "Rodada mista da prova inteira";
         return (
           <button
             key={mode}
             type="button"
-            role="radio"
-            aria-checked={selected}
+            aria-pressed={selected}
+            aria-expanded={selected ? expanded : undefined}
             disabled={disabled}
             onClick={() => onChange(mode)}
-            className={`flex min-h-14 items-center justify-center rounded-[14px] border px-2 py-2 text-center text-[15px] font-semibold leading-[1.2] transition disabled:opacity-45 ${
+            className={`flex min-h-[62px] items-center gap-3 rounded-[14px] border px-3.5 py-2.5 text-left transition disabled:opacity-45 ${
               selected
                 ? "border-foreground bg-foreground text-background"
-                : "border-border text-foreground hover:bg-surface-low"
+                : "border-border bg-surface text-foreground hover:bg-surface-low"
             }`}
           >
-            {STUDY_MODE_LABELS[mode]}
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-[15px] ${
+                selected ? "bg-background/15" : "bg-surface-container"
+              }`}
+              aria-hidden
+            >
+              {mode === "mais_cai" ? "↗" : mode === "edital" ? "☑" : "⇄"}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate text-[14px] font-semibold leading-[1.2]">{STUDY_MODE_LABELS[mode]}</span>
+                {selected && (
+                  <svg
+                    className={`h-4 w-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                )}
+              </span>
+              <span className={`mt-1 block truncate text-[12px] leading-[1.35] ${selected ? "text-background/75" : "text-muted"}`}>
+                {description}
+              </span>
+            </span>
           </button>
         );
       })}
@@ -131,11 +197,10 @@ function MaisCaiSection() {
 
   const period = incidence.period?.label;
   return (
-    <div className="mt-7">
-      <SectionTitle
-        title="O que mais cai"
-        subtitle={period ? `Assuntos que mais apareceram ${period}.` : "Assuntos que mais aparecem na sua prova."}
-      />
+    <div>
+      <p className="text-[14px] leading-[1.45] text-muted">
+        {period ? `Assuntos que mais apareceram ${period}.` : "Assuntos que mais aparecem na sua prova."}
+      </p>
       {incidence.items.length === 0 ? (
         <p className="text-[15px] text-muted">Ainda não há dados suficientes para a sua prova.</p>
       ) : (
@@ -162,13 +227,13 @@ function IncidenceRow({ item, rank }: { item: IncidenceItem; rank: number }) {
     <li className="border-b border-border last:border-b-0">
       <Link
         href={trainingDetailHref(item.discipline, item.subcategory, [item.tema])}
-        className="flex w-full items-center gap-3 py-3.5 text-left transition hover:bg-surface-low"
+        className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-surface-low"
       >
-        <span className="w-6 shrink-0 text-[15px] font-semibold tabular-nums text-muted">{rank}</span>
+        <span className="w-6 shrink-0 text-[14px] font-semibold tabular-nums text-muted">{rank}</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[16px] font-semibold leading-[1.25] text-foreground">{item.tema}</span>
-          <span className="mt-0.5 block text-[13px] text-muted">{share}</span>
-          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">
+          <span className="block text-[15px] font-semibold leading-[1.25] text-foreground">{item.tema}</span>
+          <span className="mt-0.5 block text-[12px] text-muted">{share}</span>
+          <span className="mt-0.5 block text-[12px] tabular-nums text-muted">
             {item.answered} de {item.total} questões respondidas
           </span>
           <TemaProgress answered={item.answered} total={item.total} />
@@ -196,10 +261,10 @@ function EditalSection() {
   const { coverage, fonte, areas } = state.edital;
   const singleArea = areas.length === 1;
   return (
-    <div className="mt-7">
-      <p className="text-[22px] font-semibold text-foreground">Você cobriu {coverage.pct}% do edital</p>
-      <ProgressBar value={coverage.pct} className="mt-3" />
-      <p className="mt-2 text-[14px] tabular-nums text-muted">
+    <div>
+      <p className="text-[18px] font-semibold text-foreground">Você cobriu {coverage.pct}% do edital</p>
+      <ProgressBar value={coverage.pct} className="mt-2.5" />
+      <p className="mt-2 text-[13px] tabular-nums text-muted">
         {coverage.done} de {coverage.total} assuntos estudados ou praticados
         {fonte && (
           <>
@@ -227,10 +292,10 @@ function EditalSection() {
           const done = temas.filter((tema) => tema.done).length;
           return (
             <details key={area.discipline} open={singleArea} className="group border-b border-border last:border-b-0">
-              <summary className="flex cursor-pointer list-none items-center gap-3 py-4 [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[17px] font-semibold text-foreground">{area.discipline}</span>
-                  <span className="mt-0.5 block text-[13px] tabular-nums text-muted">
+                  <span className="block text-[15px] font-semibold text-foreground">{area.discipline}</span>
+                  <span className="mt-0.5 block text-[12px] tabular-nums text-muted">
                     {done} de {temas.length} assuntos
                   </span>
                 </span>
@@ -279,7 +344,7 @@ function EditalTemaRow({
   onToggle: () => void;
 }) {
   return (
-    <li className="flex items-start gap-3 border-b border-border py-3.5 last:border-b-0">
+    <li className="flex items-start gap-3 border-b border-border py-3 last:border-b-0">
       <span
         role="img"
         aria-label={tema.done ? "Coberto" : "Ainda não coberto"}
@@ -349,12 +414,11 @@ function EditalTemaRow({
 function RandomSection() {
   const [size, setSize] = useState<number>(DEFAULT_ROUND_SIZE);
   return (
-    <div className="mt-7">
-      <SectionTitle
-        title="Rodada aleatória"
-        subtitle="Questões sorteadas da prova inteira, de todas as matérias. Primeiro as que você ainda não respondeu."
-      />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p className="text-[14px] leading-[1.45] text-muted">
+        Questões sorteadas da prova inteira, de todas as matérias. Primeiro as que você ainda não respondeu.
+      </p>
+      <div className="mb-4 mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[15px] text-muted">Questões por rodada</p>
         <ChoiceChips
           ariaLabel="Questões por rodada"

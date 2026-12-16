@@ -51,7 +51,7 @@ function ExamChoiceForm({ uid, current }: { uid: string; current: StudyExam | nu
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div>
       <Link
         href="/perfil"
         aria-label="Voltar"
@@ -69,20 +69,27 @@ function ExamChoiceForm({ uid, current }: { uid: string; current: StudyExam | nu
         subtitle="Assim o Cognix mostra as questões certas para o seu objetivo."
       />
 
-      <ExamOptions
-        selected={selected}
-        onChange={(exam) => {
-          setSelected(exam);
-          setError(false);
-        }}
-      />
+      <div className="mt-7 grid items-start gap-8 xl:grid-cols-[minmax(0,1.3fr)_minmax(340px,0.7fr)]">
+        <div className="min-w-0">
+          <ExamOptions
+            selected={selected}
+            onChange={(exam) => {
+              setSelected(exam);
+              setError(false);
+            }}
+          />
+        </div>
 
-      <div className="mt-7 grid gap-3">
-        {error && <MessageBox type="error">Não foi possível salvar. Tente de novo.</MessageBox>}
-        {saved && <MessageBox type="success">Prova salva: {EXAM_LABELS[saved]}. Abrindo o início…</MessageBox>}
-        <Button block onClick={save} disabled={!changed || saved !== null} loading={saving}>
-          Salvar
-        </Button>
+        <aside className="grid gap-3 rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+          <p className="text-[15px] leading-[1.45] text-muted">
+            Você pode trocar a prova quando quiser em Perfil → Sua prova.
+          </p>
+          {error && <MessageBox type="error">Não foi possível salvar. Tente de novo.</MessageBox>}
+          {saved && <MessageBox type="success">Prova salva: {EXAM_LABELS[saved]}. Abrindo o início…</MessageBox>}
+          <Button size="md" onClick={save} disabled={!changed || saved !== null} loading={saving}>
+            Salvar
+          </Button>
+        </aside>
       </div>
     </div>
   );

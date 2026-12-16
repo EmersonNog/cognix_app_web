@@ -116,38 +116,96 @@ export function TrainingAreasScreen({ area }: { area: string }) {
     <div>
       <PageTitle title="Questões" subtitle={subtitle} />
 
-      <StudyModePanel />
+      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/flashcards"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="5" width="15" height="14" rx="2" />
+              <path d="M7 3h12a2 2 0 0 1 2 2v12" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-foreground">Flashcards</span>
+            <span className="block text-[13px] text-muted">Revise no seu ritmo</span>
+          </span>
+        </Link>
+        <Link
+          href="/redacao"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-foreground">Redação</span>
+            <span className="block text-[13px] text-muted">Nota por competência</span>
+          </span>
+        </Link>
+      </div>
 
-      {exam === "enem" && (
-        <div className="mb-4">
-          <IncludeVestibularesSwitch
-            enabled={vestibulares.enabled}
-            saving={vestibulares.saving}
-            error={vestibulares.error}
-            onToggle={async () => {
-              if (await vestibulares.toggle()) ctrl.reload();
-            }}
-          />
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        {areas.map((d) => {
-          const art = trainingAreaArt(d);
-          const tag = trainingAreaFocusTag(exam === "medicina", d);
-          return (
-            <div key={d} className="relative">
-              <CoverCard
-                src={art.cover}
-                title={art.title}
-                caption={areaCaption(ctrl.subcategories.filter((s) => s.discipline === d))}
-                href={trainingAreaHref(d)}
-                className="aspect-[2/3] w-full"
-              />
-              {tag && <CoverBadge label={tag} />}
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px] 2xl:gap-10">
+        <div className="min-w-0">
+          <div className="mb-5 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-[22px] font-semibold text-foreground">Áreas</h2>
+              <p className="mt-1 text-[14px] text-muted">Escolha uma área para abrir as matérias e começar a treinar.</p>
             </div>
-          );
-        })}
+            <span className="hidden text-[13px] tabular-nums text-muted sm:block">
+              {areas.length} {areas.length === 1 ? "área" : "áreas"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 2xl:grid-cols-4">
+            {areas.map((d) => {
+              const art = trainingAreaArt(d);
+              const tag = trainingAreaFocusTag(exam === "medicina", d);
+              return (
+                <div key={d} className="relative">
+                  <CoverCard
+                    src={art.cover}
+                    title={art.title}
+                    caption={areaCaption(ctrl.subcategories.filter((s) => s.discipline === d))}
+                    href={trainingAreaHref(d)}
+                    className="aspect-[4/3] w-full"
+                    titleSize={17}
+                  />
+                  {tag && <CoverBadge label={tag} />}
+                </div>
+              );
+            })}
+          </div>
+
+          {exam === "enem" && (
+            <div className="mt-6 max-w-xl">
+              <IncludeVestibularesSwitch
+                enabled={vestibulares.enabled}
+                saving={vestibulares.saving}
+                error={vestibulares.error}
+                onToggle={async () => {
+                  if (await vestibulares.toggle()) ctrl.reload();
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        <aside className="min-w-0 xl:sticky xl:top-8">
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <h2 className="text-[20px] font-semibold text-foreground">Como você quer estudar</h2>
+            <p className="mt-1 text-[14px] leading-[1.45] text-muted">
+              Escolha um modo para abrir uma orientação rápida ou recolher quando quiser.
+            </p>
+            <div className="mt-5">
+              <StudyModePanel />
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );
@@ -197,62 +255,77 @@ function SelectedArea({
         </Link>
       )}
 
-      {/* Single-area exams open here: the study buttons sit on top, as on the areas grid. */}
-      {!showBack && <StudyModePanel />}
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px] 2xl:gap-10">
+        <div className="min-w-0">
+          <CoverCard
+            src={art.cover}
+            title={art.title}
+            caption={areaCaption(allSubjects)}
+            position={art.bannerPosition}
+            titleSize={28}
+            className="h-[200px] rounded-[20px]! sm:h-[240px] xl:h-[260px]"
+          />
 
-      <CoverCard
-        src={art.cover}
-        title={art.title}
-        caption={areaCaption(allSubjects)}
-        position={art.bannerPosition}
-        titleSize={26}
-        className="h-[190px] rounded-[20px]! sm:h-[240px]"
-      />
+          <div className="mt-8">
+            <SectionTitle title="Matérias" />
 
-      <div className="my-6 border-t border-border" />
+            <div className="relative mb-5 max-w-xl">
+              <svg
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="search"
+                aria-label="Buscar matéria"
+                placeholder="Buscar matéria..."
+                value={search}
+                onChange={(e) => onSearch(e.target.value)}
+                className={`${inputClass} pl-11`}
+              />
+            </div>
 
-      <SectionTitle title="Matérias" />
-
-      <div className="relative mb-5">
-        <svg
-          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
-          width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden
-        >
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-        <input
-          type="search"
-          aria-label="Buscar matéria"
-          placeholder="Buscar matéria..."
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          className={`${inputClass} pl-11`}
-        />
-      </div>
-
-      {subjects.length === 0 ? (
-        <p className="text-[15px] text-muted">Nenhuma matéria encontrada.</p>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {subjects.map((item) => {
-            const status = STATUS_LABELS[statuses[item.name] ?? "available"];
-            return (
-              <div key={`${item.discipline}-${item.name}`} className="relative">
-                <CoverCard
-                  src={trainingSubjectCover(item.name, item.discipline)}
-                  title={item.name}
-                  caption={`${item.total.toLocaleString("pt-BR")} questões`}
-                  href={trainingDetailHref(item.discipline, item.name)}
-                  titleSize={15}
-                  className="aspect-square"
-                />
-                {status && <CoverBadge label={status} />}
+            {subjects.length === 0 ? (
+              <p className="text-[15px] text-muted">Nenhuma matéria encontrada.</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 2xl:grid-cols-4">
+                {subjects.map((item) => {
+                  const status = STATUS_LABELS[statuses[item.name] ?? "available"];
+                  return (
+                    <div key={`${item.discipline}-${item.name}`} className="relative">
+                      <CoverCard
+                        src={trainingSubjectCover(item.name, item.discipline)}
+                        title={item.name}
+                        caption={`${item.total.toLocaleString("pt-BR")} questões`}
+                        href={trainingDetailHref(item.discipline, item.name)}
+                        titleSize={15}
+                        className="aspect-[4/3]"
+                      />
+                      {status && <CoverBadge label={status} />}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
+            )}
+          </div>
         </div>
-      )}
+
+        {!showBack && (
+          <aside className="min-w-0 xl:sticky xl:top-8">
+            <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+              <h2 className="text-[22px] font-semibold text-foreground">Como você quer estudar</h2>
+              <p className="mt-1 text-[14px] leading-[1.45] text-muted">
+                Escolha um modo para abrir uma orientação rápida ou recolher quando quiser.
+              </p>
+              <div className="mt-5">
+                <StudyModePanel />
+              </div>
+            </div>
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

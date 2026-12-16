@@ -9,9 +9,13 @@ import { FullPageSpinner } from "@/src/shared/view/components/spinner";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   // The question session and its result open full screen, like the app's pushed
   // route: no phone tab bar; the page pins its own header and bottom actions.
-  const fullScreen = usePathname().startsWith("/treino/sessao");
+  const fullScreen = pathname.startsWith("/treino/sessao");
+  // Desktop pages use the full web canvas; only focus flows stay centered.
+  const widePage = !fullScreen;
+  const hidePhoneTabBar = fullScreen;
   const { user, loading } = useAuthGuard();
   // Like the app's OnboardingGate: a student who never chose an exam does the
   // first access before anything else. A failed check lets them in.
@@ -28,11 +32,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-svh bg-background">
-      <AppSidebar user={user} showTabBar={!fullScreen} />
-      <main className={`flex min-h-svh flex-col md:pb-0 md:pl-60 ${fullScreen ? "" : "pb-20"}`}>
+      <AppSidebar user={user} showTabBar={!hidePhoneTabBar} />
+      <main className={`flex min-h-svh flex-col md:pb-0 md:pl-60 ${hidePhoneTabBar ? "" : "pb-20"}`}>
         {/* Full screen: no bottom padding, the page's sticky action bar sits on the viewport edge. */}
         <div
-          className={`mx-auto flex w-full max-w-4xl flex-1 flex-col px-5 md:px-10 md:pt-12 ${fullScreen ? "pt-1" : "pb-10 pt-8"}`}
+          className={`mx-auto flex w-full flex-1 flex-col px-5 md:px-8 md:pt-10 lg:px-12 ${
+            widePage ? "max-w-[1480px] 2xl:max-w-[1680px]" : "max-w-4xl md:pt-12"
+          } ${fullScreen ? "pt-1" : "pb-10 pt-8"}`}
         >
           {children}
         </div>

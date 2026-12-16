@@ -9,33 +9,35 @@ import { Chevron, PageTitle } from "@/src/shared/view/components/cognix-ui";
 /** Perfil → Conta (the app's ProfileDetailsScreen): security, plan, support and AI usage. */
 export function AccountScreen() {
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div>
       <BackLink href="/perfil" />
       <PageTitle title="Conta" />
 
-      <nav aria-label="Conta" className="-mt-2">
-        <MenuRow
-          href="/conta/seguranca"
-          icon={<KeyIcon />}
-          title="Segurança da conta"
-          subtitle="Senha, acesso e proteção da conta."
-        />
-        <MenuRow
-          href="/assinatura"
-          icon={<PremiumIcon />}
-          title="Plano e assinatura"
-          subtitle="Compare os planos e veja sua assinatura atual."
-        />
-        <MenuRow
-          href="/suporte"
-          icon={<HelpIcon />}
-          title="Suporte e ajuda"
-          subtitle="Central de ajuda, contato e orientações."
-        />
-      </nav>
+      <div className="mt-7 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(380px,0.8fr)]">
+        <nav aria-label="Conta" className="rounded-[20px] border border-border bg-surface-low px-5 sm:px-6">
+          <MenuRow
+            href="/conta/seguranca"
+            icon={<KeyIcon />}
+            title="Segurança da conta"
+            subtitle="Senha, acesso e proteção da conta."
+          />
+          <MenuRow
+            href="/assinatura"
+            icon={<PremiumIcon />}
+            title="Plano e assinatura"
+            subtitle="Compare os planos e veja sua assinatura atual."
+          />
+          <MenuRow
+            href="/suporte"
+            icon={<HelpIcon />}
+            title="Suporte e ajuda"
+            subtitle="Central de ajuda, contato e orientações."
+          />
+        </nav>
 
-      <div className="mt-7 border-t border-border pt-7">
-        <AiUsageSection />
+        <div className="min-w-0 rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+          <AiUsageSection />
+        </div>
       </div>
     </div>
   );

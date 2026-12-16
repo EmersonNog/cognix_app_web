@@ -15,21 +15,28 @@ export function AccountSecurityScreen() {
   const displayName = user?.displayName?.trim();
 
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div>
       <BackLink href="/conta" />
       <PageTitle title="Segurança" />
 
-      <dl className="-mt-1.5">
-        <InfoRow label="Entrada com" value={providers.label} />
-        {email && <InfoRow label="Email" value={email} />}
-        {displayName && <InfoRow label="Nome" value={displayName} />}
-      </dl>
+      <div className="mt-7 grid items-start gap-8 xl:grid-cols-[minmax(0,0.85fr)_minmax(480px,1.15fr)]">
+        <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+          <h2 className="text-[20px] font-semibold text-foreground">Dados da conta</h2>
+          <dl className="mt-4">
+            <InfoRow label="Entrada com" value={providers.label} />
+            {email && <InfoRow label="Email" value={email} />}
+            {displayName && <InfoRow label="Nome" value={displayName} />}
+          </dl>
+        </div>
 
-      <div className="mt-7 border-t border-border pt-7">
-        <PasswordSection providers={providers} />
-      </div>
-      <div className="mt-7 border-t border-border pt-7">
-        <DeleteAccountSection providers={providers} />
+        <div className="grid min-w-0 gap-5">
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <PasswordSection providers={providers} />
+          </div>
+          <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+            <DeleteAccountSection providers={providers} />
+          </div>
+        </div>
       </div>
     </div>
   );

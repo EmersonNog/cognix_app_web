@@ -124,49 +124,51 @@ export function SubscriptionStatus({
   }
 
   return (
-    <div className="max-w-xl">
-      <StatusHeader
-        kicker={content.kicker}
-        tag={content.tag}
-        tone={content.tone}
-        title={content.title}
-        description={content.description}
-      />
-      <StatusRows rows={content.rows} />
-
-      {cancelNotice && (
-        <div className="mt-5">
-          <MessageBox type="success">{cancelNotice}</MessageBox>
+    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0">
+        <div className="rounded-[20px] border border-border bg-surface-low p-5 sm:p-6">
+          <StatusHeader
+            kicker={content.kicker}
+            tag={content.tag}
+            tone={content.tone}
+            title={content.title}
+            description={content.description}
+          />
+          <StatusRows rows={content.rows} />
         </div>
-      )}
+      </div>
 
-      {showsActions && store && (
-        <p className="mt-3 text-[15px] leading-[1.45] text-muted">
-          {`Esta assinatura foi feita ${BY_STORE[store]}. Para trocar ou cancelar, use um aparelho com essa conta da loja.`}
-        </p>
-      )}
+      <aside className="grid gap-4">
+        {cancelNotice && <MessageBox type="success">{cancelNotice}</MessageBox>}
 
-      {canCancel && (
-        <>
-          <p className="mt-3 text-[15px] leading-[1.45] text-muted">
-            Ao cancelar, as próximas cobranças param. O acesso continua até o fim do período já pago.
+        {showsActions && store && (
+          <p className="text-[15px] leading-[1.45] text-muted">
+            {`Esta assinatura foi feita ${BY_STORE[store]}. Para trocar ou cancelar, use um aparelho com essa conta da loja.`}
           </p>
-          {cancelError && (
-            <div className="mt-4">
-              <MessageBox type="error">{cancelError}</MessageBox>
-            </div>
-          )}
-          <Button
-            variant="danger"
-            block
-            className="mt-4"
-            onClick={() => setConfirming(true)}
-            disabled={cancelling}
-          >
-            {cancelling ? "Cancelando…" : "Cancelar assinatura"}
-          </Button>
-        </>
-      )}
+        )}
+
+        {canCancel && (
+          <div className="rounded-[18px] border border-border bg-surface-low p-5">
+            <p className="text-[15px] leading-[1.45] text-muted">
+              Ao cancelar, as próximas cobranças param. O acesso continua até o fim do período já pago.
+            </p>
+            {cancelError && (
+              <div className="mt-4">
+                <MessageBox type="error">{cancelError}</MessageBox>
+              </div>
+            )}
+            <Button
+              variant="danger"
+              size="md"
+              className="mt-4"
+              onClick={() => setConfirming(true)}
+              disabled={cancelling}
+            >
+              {cancelling ? "Cancelando…" : "Cancelar assinatura"}
+            </Button>
+          </div>
+        )}
+      </aside>
 
       {confirming && (
         <CancelDialog accessEnd={accessEnd} onBack={() => setConfirming(false)} onConfirm={confirmCancel} />
