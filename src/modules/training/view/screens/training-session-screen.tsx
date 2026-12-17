@@ -17,6 +17,10 @@ import { ReportQuestionDialog } from "@/src/modules/training/view/components/tra
 import { SessionResult } from "@/src/modules/training/view/components/training-session-result";
 import { SessionTimer } from "@/src/modules/training/view/components/training-session-timer";
 import { SessionActionBar, SessionTopBar } from "@/src/modules/training/view/components/training-session-action-bar";
+import { tutorQuestionHelp } from "@/src/modules/training/model/training-tutor-context";
+import { VoiceTutorCall } from "@/src/modules/voice-tutor/view/components/voice-tutor-call";
+import { VoiceTutorHelpButton } from "@/src/modules/voice-tutor/view/components/voice-tutor-entry-points";
+import type { VoiceTutorQuestionHelp } from "@/src/modules/voice-tutor/model/voice-tutor-types";
 import { Button, LoadingBlock, MessageBox } from "@/src/shared/view/components/cognix-ui";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 
@@ -53,6 +57,8 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
   const [reportOpen, setReportOpen] = useState(false);
   // Question whose report went through: its confirmation shows while it is on screen.
   const [reportedQuestionId, setReportedQuestionId] = useState<number | null>(null);
+  // "Pedir ajuda": the call about this question, and whether opening it paused the clock.
+  const [tutorHelp, setTutorHelp] = useState<{ help: VoiceTutorQuestionHelp; pausedHere: boolean } | null>(null);
 
   if (session.phase === "loading") {
     return (
@@ -235,6 +241,17 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
               </svg>
             </Button>
           )}
+          <VoiceTutorHelpButton
+            onClick={() => {
+              session.markTutorUsed();
+              const pausedHere = !session.clock.paused;
+              if (pausedHere) session.togglePause();
+              setTutorHelp({
+                help: tutorQuestionHelp(q, session.currentIndex + 1, disciplina, session.results[q.id], session.isCorrect[q.id]),
+                pausedHere,
+              });
+            }}
+          />
           {/* Kit buttons never shrink: the wrapper takes the space left by the back button. */}
           <div className="min-w-0 flex-1">
             {inFeedback ? (
@@ -249,6 +266,17 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
           </div>
         </div>
       </SessionActionBar>
+
+      {tutorHelp && (
+        <VoiceTutorCall
+          question={tutorHelp.help}
+          onClose={() => {
+            // The clock resumes only if the call paused it.
+            if (tutorHelp.pausedHere && session.clock.paused) session.togglePause();
+            setTutorHelp(null);
+          }}
+        />
+      )}
     </div>
   );
 }

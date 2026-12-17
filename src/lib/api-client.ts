@@ -24,7 +24,8 @@ async function getToken(): Promise<string | null> {
   return auth.currentUser.getIdToken();
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Authenticated fetch; non-2xx responses become `ApiError`. */
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const token = await getToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -53,7 +54,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(res.status, code, `HTTP ${res.status}: ${path}`, userMessage);
   }
+  return res;
+}
 
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await send(path, init);
   return res.json() as Promise<T>;
 }
 
@@ -64,4 +69,7 @@ export const api = {
   put: <T>(path: string, body: unknown = {}) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  /** POST answered with bytes (audio): the raw response, to read the body and headers. */
+  postForResponse: (path: string, body: unknown, init: RequestInit = {}) =>
+    send(path, { ...init, method: "POST", body: JSON.stringify(body) }),
 };

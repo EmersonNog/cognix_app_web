@@ -128,6 +128,11 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     if (currentQuestionId !== undefined) tracker.current?.markHint(currentQuestionId);
   }
 
+  /** "Pedir ajuda": the answer reports that the voice tutor was used. */
+  function markTutorUsed() {
+    if (currentQuestionId !== undefined) tracker.current?.markTutor(currentQuestionId);
+  }
+
   async function confirm() {
     const question = viewData.currentQuestion;
     const letter = viewData.pendingLetter;
@@ -136,6 +141,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     dispatch({ type: "SUBMIT_START" });
     const tracking = tracker.current?.snapshot(question.id, clockSeconds(state.clock, Date.now())) ?? {
       usedHint: false,
+      usedTutor: false,
       timeSeconds: 0,
     };
 
@@ -146,7 +152,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
         discipline,
         subcategory,
         used_hint: tracking.usedHint,
-        used_tutor: false,
+        used_tutor: tracking.usedTutor,
         time_seconds: tracking.timeSeconds,
       });
       tracker.current?.reset(question.id, clockSeconds(state.clock, Date.now()));
@@ -237,6 +243,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     clock: state.clock,
     selectOption,
     markHintOpened,
+    markTutorUsed,
     confirm,
     next,
     prev,

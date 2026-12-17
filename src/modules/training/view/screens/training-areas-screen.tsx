@@ -116,7 +116,22 @@ export function TrainingAreasScreen({ area }: { area: string }) {
     <div>
       <PageTitle title="Questões" subtitle={subtitle} />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Link
+          href="/professores"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-foreground">Professores</span>
+            <span className="block text-[13px] text-muted">Cog e Nix, por voz</span>
+          </span>
+        </Link>
         <Link
           href="/flashcards"
           className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"

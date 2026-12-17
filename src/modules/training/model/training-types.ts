@@ -38,7 +38,7 @@ export interface AttemptPayload {
   subcategory: string;
   /** Whether the hint was opened before answering. */
   used_hint: boolean;
-  /** The voice tutor is not on the web yet: always false. */
+  /** Whether the voice tutor was called on this question ("Pedir ajuda"). */
   used_tutor: boolean;
   /** Active seconds spent on the question (0–3600). */
   time_seconds: number;

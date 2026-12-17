@@ -110,7 +110,22 @@ function TrainSection() {
         titleSize={28}
         className="h-[200px] w-full md:h-[230px]"
       />
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Link
+          href="/professores"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14.5px] font-semibold text-foreground">Professores</span>
+            <span className="block truncate text-[12.5px] text-muted">Cog e Nix, por voz</span>
+          </span>
+        </Link>
         <Link
           href="/flashcards"
           className="flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"

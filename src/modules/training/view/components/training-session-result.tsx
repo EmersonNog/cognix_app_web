@@ -14,6 +14,9 @@ import { useTrailUnitDone } from "@/src/modules/trail/controller/use-trail-unit-
 import { TRAIL_CHECKPOINT_PASS_MARK, TRAIL_CHECKPOINT_SIZE } from "@/src/modules/trail/model/trail-types";
 import { Button, ButtonLink, SectionTitle } from "@/src/shared/view/components/cognix-ui";
 import { InlineMarkdown } from "@/src/shared/view/components/inline-markdown";
+import { tutorRoundQuestion } from "@/src/modules/training/model/training-tutor-context";
+import { VoiceTutorCall } from "@/src/modules/voice-tutor/view/components/voice-tutor-call";
+import { VoiceTutorResultComment } from "@/src/modules/voice-tutor/view/components/voice-tutor-entry-points";
 import type {
   AttemptResult,
   CompletedSessionResult,
@@ -89,6 +92,7 @@ export function SessionResult({
   checkpointReport: CheckpointReport;
 }) {
   const [gabaritoOpen, setGabaritoOpen] = useState(false);
+  const [tutorOpen, setTutorOpen] = useState(false);
   const outcomes = questions.map((question) => isCorrect[question.id] ?? null);
   const title = isRandomSession(discipline, subcategory)
     ? "Rodada aleatória"
@@ -180,6 +184,16 @@ export function SessionResult({
           </div>
         </div>
 
+        {result.totalQuestions > 0 && (
+          <div className="mt-7">
+            <VoiceTutorResultComment
+              correct={result.correctAnswers}
+              total={result.totalQuestions}
+              onTalk={() => setTutorOpen(true)}
+            />
+          </div>
+        )}
+
         {/* Web only: the round's questions, below the stats. */}
         {questions.length > 0 && (
           <section className="mt-12">
@@ -244,6 +258,21 @@ export function SessionResult({
       </SessionActionBar>
 
       {gabaritoOpen && <GabaritoDialog outcomes={outcomes} onClose={() => setGabaritoOpen(false)} />}
+      {tutorOpen && (
+        <VoiceTutorCall
+          round={
+            questions.length === 0
+              ? null
+              : {
+                  title,
+                  correctCount: result.correctAnswers,
+                  total: result.totalQuestions,
+                  questions: questions.map((question) => tutorRoundQuestion(question, results[question.id], isCorrect[question.id])),
+                }
+          }
+          onClose={() => setTutorOpen(false)}
+        />
+      )}
     </div>
   );
 }

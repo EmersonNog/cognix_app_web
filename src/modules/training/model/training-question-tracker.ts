@@ -1,19 +1,20 @@
 /** What gets reported with an answer (app's TrainingQuestionTracking). */
 export interface QuestionTracking {
   usedHint: boolean;
+  usedTutor: boolean;
   timeSeconds: number;
 }
 
 const MAX_TIME_SECONDS = 3600;
 
 /**
- * Per question of a session: whether the hint was opened and the time spent
- * on it (app's TrainingQuestionTracker). Times are session-clock seconds
- * passed in by the caller; switching question banks the time spent on the
- * previous one.
+ * Per question of a session: whether the hint or the voice tutor was used
+ * and the time spent on it (app's TrainingQuestionTracker). Times are
+ * session-clock seconds passed in by the caller; switching question banks
+ * the time spent on the previous one.
  */
 export class TrainingQuestionTracker {
-  private readonly tracks = new Map<number, { usedHint: boolean; seconds: number }>();
+  private readonly tracks = new Map<number, { usedHint: boolean; usedTutor: boolean; seconds: number }>();
   private focusedId: number | null = null;
   private focusedSince = 0;
 
@@ -28,12 +29,17 @@ export class TrainingQuestionTracker {
     this.track(questionId).usedHint = true;
   }
 
+  markTutor(questionId: number) {
+    this.track(questionId).usedTutor = true;
+  }
+
   snapshot(questionId: number, now: number): QuestionTracking {
     const track = this.tracks.get(questionId);
     let seconds = track?.seconds ?? 0;
     if (this.focusedId === questionId) seconds += now - this.focusedSince;
     return {
       usedHint: track?.usedHint ?? false,
+      usedTutor: track?.usedTutor ?? false,
       timeSeconds: Math.min(Math.max(Math.floor(seconds), 0), MAX_TIME_SECONDS),
     };
   }
@@ -53,7 +59,7 @@ export class TrainingQuestionTracker {
   private track(questionId: number) {
     let track = this.tracks.get(questionId);
     if (!track) {
-      track = { usedHint: false, seconds: 0 };
+      track = { usedHint: false, usedTutor: false, seconds: 0 };
       this.tracks.set(questionId, track);
     }
     return track;
