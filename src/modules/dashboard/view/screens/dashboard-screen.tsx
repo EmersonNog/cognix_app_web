@@ -33,6 +33,7 @@ import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
 import { examCountdownLabel } from "@/src/modules/exam/model/exam-types";
 import { ExamOutcomeDialog } from "@/src/modules/exam/view/components/exam-outcome-dialog";
 import { DEFAULT_ROUND_SIZE, randomSessionHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
+import { MULTIPLAYER_INTRO_HREF } from "@/src/modules/multiplayer/model/multiplayer-routes";
 
 /** Web twin of the app's Home tab (lib/pages/home/home_tab.dart). */
 export function DashboardScreen() {
@@ -157,8 +158,25 @@ function TrainSection() {
           </span>
         </Link>
         <Link
-          href="/pomodoro"
+          href={MULTIPLAYER_INTRO_HREF}
           className="flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14.5px] font-semibold text-foreground">Multiplayer</span>
+            <span className="block truncate text-[12.5px] text-muted">Ao vivo com amigos</span>
+          </span>
+        </Link>
+        {/* Fifth tile: the whole last row, so the two-column grid has no gap. */}
+        <Link
+          href="/pomodoro"
+          className="col-span-2 flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-highlight text-on-highlight" aria-hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

@@ -7,13 +7,15 @@ import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
 import { AppSidebar } from "@/src/shared/view/components/app-sidebar";
 import { FullPageSpinner } from "@/src/shared/view/components/spinner";
 import { PomodoroHost } from "@/src/modules/pomodoro/view/components/pomodoro-host";
+import { MULTIPLAYER_MATCH_PATH } from "@/src/modules/multiplayer/model/multiplayer-routes";
+import { MultiplayerToastHost } from "@/src/modules/multiplayer/view/components/multiplayer-toast-host";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  // The question session and its result open full screen, like the app's pushed
-  // route: no phone tab bar; the page pins its own header and bottom actions.
-  const fullScreen = pathname.startsWith("/treino/sessao");
+  // The question session, its result and a multiplayer match open full screen, like the
+  // app's pushed routes: no phone tab bar; the page pins its own header and bottom actions.
+  const fullScreen = pathname.startsWith("/treino/sessao") || pathname.startsWith(MULTIPLAYER_MATCH_PATH);
   // Desktop pages use the full web canvas; only focus flows stay centered.
   const widePage = !fullScreen;
   const hidePhoneTabBar = fullScreen;
@@ -46,6 +48,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       {/* The Pomodoro keeps running across pages, like the app's global indicator. */}
       <PomodoroHost uid={user.uid} />
+      {/* Multiplayer messages outlive the room pages ("O criador encerrou a sala." after the redirect). */}
+      <MultiplayerToastHost />
     </div>
   );
 }

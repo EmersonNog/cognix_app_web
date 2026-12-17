@@ -7,6 +7,7 @@ import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
 import { isSubjectBased } from "@/src/modules/exam/model/exam-types";
 import { useSubjectStatuses } from "@/src/modules/training/controller/use-subject-statuses";
 import { useTrainingAreas } from "@/src/modules/training/controller/use-training-areas";
+import { MULTIPLAYER_INTRO_HREF } from "@/src/modules/multiplayer/model/multiplayer-routes";
 import { trainingAreaHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import type { SubcategoryItem, SubjectStatus } from "@/src/modules/training/model/training-types";
 import { IncludeVestibularesSwitch } from "@/src/modules/training/view/components/include-vestibulares-switch";
@@ -116,10 +117,11 @@ export function TrainingAreasScreen({ area }: { area: string }) {
     <div>
       <PageTitle title="Questões" subtitle={subtitle} />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Five shortcuts: 2 per row (the last one wide), then 3 + 2 on a 6-column grid, then all 5 in a row. */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 2xl:grid-cols-5">
         <Link
           href="/professores"
-          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low lg:col-span-2 2xl:col-span-1"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -134,7 +136,7 @@ export function TrainingAreasScreen({ area }: { area: string }) {
         </Link>
         <Link
           href="/flashcards"
-          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low lg:col-span-2 2xl:col-span-1"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -149,7 +151,7 @@ export function TrainingAreasScreen({ area }: { area: string }) {
         </Link>
         <Link
           href="/redacao"
-          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low lg:col-span-2 2xl:col-span-1"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -163,8 +165,24 @@ export function TrainingAreasScreen({ area }: { area: string }) {
           </span>
         </Link>
         <Link
+          href={MULTIPLAYER_INTRO_HREF}
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low lg:col-span-3 2xl:col-span-1"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-foreground">Multiplayer</span>
+            <span className="block text-[13px] text-muted">Ao vivo com amigos</span>
+          </span>
+        </Link>
+        <Link
           href="/pomodoro"
-          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low sm:col-span-2 lg:col-span-3 2xl:col-span-1"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
