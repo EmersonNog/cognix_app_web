@@ -7,6 +7,7 @@ import {
   MENTOR_NAME,
   MENTOR_PORTRAIT,
   mentorSubjectLabel,
+  mentorUpdatedLabel,
   type MentorAchievement,
   type MentorAttentionItem,
   type MentorFrequency,
@@ -121,6 +122,10 @@ function MentorHeader({ data }: { data: MentorToday }) {
           <p className="mt-2 whitespace-pre-line font-[family-name:var(--font-reading)] text-[17px] leading-[1.5] text-foreground">
             {data.message}
           </p>
+        )}
+        {data.todaySummary && <p className="mt-2 text-[14px] text-foreground">{data.todaySummary}</p>}
+        {data.messageUpdatedAt && (
+          <p className="mt-1 text-[12px] text-muted">{mentorUpdatedLabel(data.messageUpdatedAt)}</p>
         )}
         {countdown && <p className="mt-2 text-[14px] text-muted">{countdown}</p>}
       </div>
@@ -304,6 +309,8 @@ const LOCKED_SAMPLE: MentorToday = (() => {
     mentorName: MENTOR_NAME,
     message:
       "Bom dia! Sua meta de hoje é resolver 20 questões. Separei 8 de Física, considerando que ontem as questões de Cinemática pesaram.",
+    todaySummary: "Hoje: 4 de 20 questões, 75% de acerto.",
+    messageUpdatedAt: null,
     goal: { todayTarget: 20, answeredToday: 4, weeklyTarget: 100, weeklyDone: 35 },
     plan: [
       { discipline: "", subcategory: "Física", tema: "Cinemática", count: 8, reason: "errors", detail: "você errou 5 de 7 ontem" },

@@ -58,6 +58,12 @@ function parseDay(raw: unknown): { key: string; date: Date } | null {
   };
 }
 
+function parseInstant(raw: unknown): Date | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function parseStatus(raw: unknown): MentorFrequencyStatus {
   const value = text(raw).toLowerCase();
   return value === "attention" || value === "away" ? value : "ok";
@@ -111,6 +117,8 @@ export function parseMentorToday(payload: unknown): MentorToday {
     date: parseDay(root.date)?.date ?? null,
     mentorName: text(record(root.mentor).name) || MENTOR_NAME,
     message: text(root.message),
+    todaySummary: text(root.today_summary) || null,
+    messageUpdatedAt: parseInstant(root.message_updated_at),
     goal: {
       todayTarget: int(goal.today_target),
       answeredToday: int(goal.answered_today),

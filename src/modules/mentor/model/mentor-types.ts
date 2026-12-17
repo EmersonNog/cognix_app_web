@@ -79,6 +79,10 @@ export interface MentorToday {
   date: Date | null;
   mentorName: string;
   message: string;
+  /** Template line about today's answers (Brasília day); null when nothing was answered today. */
+  todaySummary: string | null;
+  /** When the stored message was generated; null when missing. */
+  messageUpdatedAt: Date | null;
   goal: MentorGoal;
   plan: MentorPlanItem[];
   frequency: MentorFrequency;
@@ -90,4 +94,15 @@ export interface MentorToday {
 /** "Física — Cinemática", or the subject alone; never the discipline (it is the exam or area). */
 export function mentorSubjectLabel({ subcategory, tema }: { subcategory: string; tema: string | null }): string {
   return tema ? `${subcategory} — ${tema}` : subcategory;
+}
+
+/** "Atualizado às 15:40", in Brasília time. */
+export function mentorUpdatedLabel(date: Date): string {
+  const time = new Intl.DateTimeFormat("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "America/Sao_Paulo",
+  }).format(date);
+  return `Atualizado às ${time}`;
 }
