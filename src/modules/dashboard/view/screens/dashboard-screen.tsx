@@ -34,6 +34,7 @@ import { examCountdownLabel } from "@/src/modules/exam/model/exam-types";
 import { ExamOutcomeDialog } from "@/src/modules/exam/view/components/exam-outcome-dialog";
 import { DEFAULT_ROUND_SIZE, randomSessionHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import { MULTIPLAYER_INTRO_HREF } from "@/src/modules/multiplayer/model/multiplayer-routes";
+import { MENTORIA_HREF } from "@/src/modules/mentor/model/mentor-types";
 
 /** Web twin of the app's Home tab (lib/pages/home/home_tab.dart). */
 export function DashboardScreen() {
@@ -173,10 +174,9 @@ function TrainSection() {
             <span className="block truncate text-[12.5px] text-muted">Ao vivo com amigos</span>
           </span>
         </Link>
-        {/* Fifth tile: the whole last row, so the two-column grid has no gap. */}
         <Link
           href="/pomodoro"
-          className="col-span-2 flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-highlight text-on-highlight" aria-hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -187,6 +187,21 @@ function TrainSection() {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14.5px] font-semibold text-foreground">Pomodoro</span>
             <span className="block truncate text-[12.5px] text-muted">Foco e pausa</span>
+          </span>
+        </Link>
+        <Link
+          href={MENTORIA_HREF}
+          className="flex items-center gap-3 rounded-[16px] border border-border px-3.5 py-3 transition hover:bg-surface-low"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m15.5 8.5-2 5-5 2 2-5Z" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14.5px] font-semibold text-foreground">Mentoria</span>
+            <span className="block truncate text-[12.5px] text-muted">Seu mentor diário</span>
           </span>
         </Link>
       </div>

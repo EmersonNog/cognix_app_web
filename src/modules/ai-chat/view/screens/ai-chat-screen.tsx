@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { auth } from "@/src/lib/firebase";
-import { useAiChat } from "@/src/modules/ai-chat/controller/use-ai-chat";
+import { useAiChat, type AiChatController } from "@/src/modules/ai-chat/controller/use-ai-chat";
 import {
   AI_CHAT_SUGGESTIONS,
   AI_CHAT_WELCOME_NOTE,
@@ -20,12 +21,34 @@ const HIDDEN_SCROLLBAR = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const CHAT_SCROLLBAR =
   "overscroll-contain [scrollbar-width:thin] [scrollbar-color:var(--muted)_transparent] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted/45 [&::-webkit-scrollbar-thumb:hover]:bg-muted/70 [&::-webkit-scrollbar-track]:bg-transparent";
 
+/**
+ * Who answers in a chat other than the default Cognix tutor (the mentor's
+ * `/mentor/chat`): name, portrait, texts and the request. Text only, no attachments.
+ */
+export interface AiChatPersona {
+  name: string;
+  subtitle: string;
+  portrait: string;
+  /** Line under the greeting ("Como posso ajudar?"). */
+  prompt: string;
+  placeholder: string;
+  suggestions: readonly { label: string; prompt: string }[];
+  lockedTitle: string;
+  lockedBody: string;
+  /** The screen the chat was opened from (header back button). */
+  backHref: string;
+  /** Must keep its identity between renders (a module-level function). */
+  send: (messages: AiChatMessage[]) => Promise<AiChatMessage>;
+}
+
 /** Traditional conversational chat: centered thread, greeting empty state and a bottom composer. */
-export function AiChatScreen() {
+export function AiChatScreen({ persona }: { persona?: AiChatPersona }) {
   const userName = auth.currentUser?.displayName ?? null;
-  const chat = useAiChat();
+  const chat = useAiChat(persona?.send);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const suggestions = persona?.suggestions ?? AI_CHAT_SUGGESTIONS;
+  const portrait = persona?.portrait ?? null;
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -49,11 +72,23 @@ export function AiChatScreen() {
     <div className="mx-auto flex h-[calc(100dvh-9.5rem)] w-full max-w-4xl flex-col md:h-[calc(100dvh-5rem)]">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <CognixLogo size={24} />
+          {persona && (
+            <Link
+              href={persona.backHref}
+              aria-label="Voltar"
+              title="Voltar"
+              className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-surface-low"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </Link>
+          )}
+          <ReplyAvatar portrait={portrait} size={portrait ? 32 : 24} />
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-semibold text-foreground">Chat com IA</p>
+            <p className="truncate text-[15px] font-semibold text-foreground">{persona?.name ?? "Chat com IA"}</p>
             <p className="hidden truncate text-[12px] text-muted sm:block">
-              Tire dúvidas e peça explicações ao tutor.
+              {persona?.subtitle ?? "Tire dúvidas e peça explicações ao tutor."}
             </p>
           </div>
         </div>
@@ -70,18 +105,18 @@ export function AiChatScreen() {
           <div className="flex min-h-full flex-col items-center justify-center px-1 py-4">
             <div className="w-full max-w-2xl text-center">
               <span className="mx-auto mb-4 inline-flex" aria-hidden>
-                <CognixLogo size={36} />
+                <ReplyAvatar portrait={portrait} size={portrait ? 72 : 36} />
               </span>
               <h1 className="text-[30px] font-semibold leading-[1.12] tracking-[-0.02em] text-foreground sm:text-[34px]">
                 {userName?.trim() ? `Olá, ${userName.trim().split(/\s+/)[0]}.` : "Olá."}
               </h1>
               <p className="mt-1 text-[18px] leading-[1.2] text-muted sm:text-[20px]">
-                Como posso ajudar?
+                {persona?.prompt ?? "Como posso ajudar?"}
               </p>
 
               {chat.pendingAttachments.length === 0 && (
                 <div className="mx-auto mt-6 grid max-w-xl grid-cols-1 gap-2 text-left sm:grid-cols-2">
-                  {AI_CHAT_SUGGESTIONS.map((suggestion) => (
+                  {suggestions.map((suggestion) => (
                     <button
                       key={suggestion.label}
                       type="button"
@@ -107,11 +142,12 @@ export function AiChatScreen() {
               <ChatMessage
                 key={index}
                 message={message}
+                portrait={portrait}
                 copied={copiedIndex === index}
                 onCopy={message.role === "assistant" ? () => void copyMessage(index, message.content) : undefined}
               />
             ))}
-            {chat.sending && <TypingIndicator />}
+            {chat.sending && <TypingIndicator portrait={portrait} />}
           </div>
         )}
       </div>
@@ -119,16 +155,16 @@ export function AiChatScreen() {
       <div className="mx-auto w-full max-w-3xl shrink-0 pt-3">
         {chat.requiresSubscription ? (
           <div className="rounded-[20px] border border-border bg-surface-low px-5 py-4">
-            <p className="text-[16px] font-semibold text-foreground">Converse com a IA</p>
+            <p className="text-[16px] font-semibold text-foreground">{persona?.lockedTitle ?? "Converse com a IA"}</p>
             <p className="mt-1 text-[14px] leading-[1.45] text-muted">
-              Tire dúvidas e peça explicações com um plano ativo.
+              {persona?.lockedBody ?? "Tire dúvidas e peça explicações com um plano ativo."}
             </p>
             <ButtonLink href="/assinatura" size="md" className="mt-4">
               Ver planos
             </ButtonLink>
           </div>
         ) : (
-          <Composer chat={chat} />
+          <Composer chat={chat} persona={persona} />
         )}
       </div>
     </div>
@@ -166,10 +202,12 @@ function UsageMeter({
 
 function ChatMessage({
   message,
+  portrait,
   copied,
   onCopy,
 }: {
   message: AiChatMessage;
+  portrait: string | null;
   copied: boolean;
   onCopy?: () => void;
 }) {
@@ -198,7 +236,7 @@ function ChatMessage({
   return (
     <div className="group flex items-start gap-3">
       <span className="mt-0.5 shrink-0" aria-hidden>
-        <CognixLogo size={24} />
+        <ReplyAvatar portrait={portrait} size={portrait ? 32 : 24} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="font-[family-name:var(--font-reading)] text-[16.5px] leading-[1.55] text-foreground">
@@ -218,11 +256,20 @@ function ChatMessage({
   );
 }
 
-function TypingIndicator() {
+/** The persona's portrait, or the Cognix logo for the default tutor. */
+function ReplyAvatar({ portrait, size }: { portrait: string | null; size: number }) {
+  if (!portrait) return <CognixLogo size={size} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- static public portrait, like the tutors'
+    <img src={portrait} alt="" width={size} height={size} className="shrink-0 rounded-full bg-surface-low object-contain" />
+  );
+}
+
+function TypingIndicator({ portrait }: { portrait: string | null }) {
   return (
     <div className="flex items-center gap-3">
       <span className="shrink-0" aria-hidden>
-        <CognixLogo size={24} />
+        <ReplyAvatar portrait={portrait} size={portrait ? 32 : 24} />
       </span>
       <span className="flex items-center gap-1.5 py-1 text-[14px] text-muted">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-muted" />
@@ -326,7 +373,7 @@ function PendingAttachment({
   );
 }
 
-function Composer({ chat }: { chat: ReturnType<typeof useAiChat> }) {
+function Composer({ chat, persona }: { chat: AiChatController; persona?: AiChatPersona }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -372,30 +419,34 @@ function Composer({ chat }: { chat: ReturnType<typeof useAiChat> }) {
 
       <div className="rounded-[22px] border border-border bg-surface px-3 py-2.5 transition focus-within:border-foreground">
         <div className="flex items-end gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept=".pdf,.txt,.md,.csv,image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(event) => {
-              const files = Array.from(event.target.files ?? []);
-              event.target.value = "";
-              void chat.addFiles(files);
-            }}
-          />
-          <button
-            type="button"
-            aria-label="Anexar foto ou arquivo"
-            title="Anexar foto ou arquivo"
-            disabled={chat.sending}
-            onClick={() => fileInputRef.current?.click()}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-low hover:text-foreground disabled:opacity-45"
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-            </svg>
-          </button>
+          {!persona && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.txt,.md,.csv,image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  void chat.addFiles(files);
+                }}
+              />
+              <button
+                type="button"
+                aria-label="Anexar foto ou arquivo"
+                title="Anexar foto ou arquivo"
+                disabled={chat.sending}
+                onClick={() => fileInputRef.current?.click()}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-low hover:text-foreground disabled:opacity-45"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+              </button>
+            </>
+          )}
 
           <textarea
             ref={textareaRef}
@@ -409,8 +460,8 @@ function Composer({ chat }: { chat: ReturnType<typeof useAiChat> }) {
             }}
             disabled={chat.sending}
             rows={1}
-            placeholder="Pergunte alguma coisa"
-            aria-label="Mensagem para o Cognix"
+            placeholder={persona?.placeholder ?? "Pergunte alguma coisa"}
+            aria-label={`Mensagem para o ${persona?.name ?? "Cognix"}`}
             className="min-h-[40px] min-w-0 flex-1 resize-none bg-transparent px-1 py-2 font-[family-name:var(--font-reading)] text-[16px] leading-[1.45] text-foreground outline-none placeholder:font-sans placeholder:text-[15.5px] placeholder:text-muted disabled:opacity-60"
           />
 

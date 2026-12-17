@@ -53,8 +53,11 @@ export interface AiChatController {
  * Web twin of `_AiChatScreenState`: conversation in memory (no server-side
  * chat history endpoint), usage re-fetched after each reply, attachment and
  * length limits from the API/app, and the lock when the account loses access.
+ * `request` posts the conversation: `/ai/chat` by default, `/mentor/chat` for the mentor.
  */
-export function useAiChat(): AiChatController {
+export function useAiChat(
+  request: (messages: AiChatMessage[]) => Promise<AiChatMessage> = sendAiChatMessage,
+): AiChatController {
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [usage, setUsage] = useState<AiUsageSummary | null>(null);
   const [usageLoading, setUsageLoading] = useState(true);
@@ -152,7 +155,7 @@ export function useAiChat(): AiChatController {
       setRequiresSubscription(false);
       setSending(true);
       try {
-        const reply = await sendAiChatMessage(nextMessages);
+        const reply = await request(nextMessages);
         setMessages((current) => [...current, reply]);
         await refreshUsage();
       } catch (err) {
@@ -166,7 +169,7 @@ export function useAiChat(): AiChatController {
         setSending(false);
       }
     },
-    [messages, pendingAttachments, refreshUsage, sending],
+    [messages, pendingAttachments, refreshUsage, request, sending],
   );
 
   const send = useCallback(() => sendWithText(input), [input, sendWithText]);
@@ -178,7 +181,7 @@ export function useAiChat(): AiChatController {
     setError(null);
     setRequiresSubscription(false);
     try {
-      const reply = await sendAiChatMessage(messages);
+      const reply = await request(messages);
       setMessages((current) => [...current, reply]);
       await refreshUsage();
     } catch (err) {
@@ -191,7 +194,7 @@ export function useAiChat(): AiChatController {
     } finally {
       setSending(false);
     }
-  }, [messages, refreshUsage, sending]);
+  }, [messages, refreshUsage, request, sending]);
 
   const clearConversation = useCallback(() => {
     setMessages([]);
