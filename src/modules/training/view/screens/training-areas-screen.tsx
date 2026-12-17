@@ -116,7 +116,7 @@ export function TrainingAreasScreen({ area }: { area: string }) {
     <div>
       <PageTitle title="Questões" subtitle={subtitle} />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Link
           href="/flashcards"
           className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
@@ -145,6 +145,21 @@ export function TrainingAreasScreen({ area }: { area: string }) {
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold text-foreground">Redação</span>
             <span className="block text-[13px] text-muted">Nota por competência</span>
+          </span>
+        </Link>
+        <Link
+          href="/pomodoro"
+          className="flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2 2M9 2h6" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-foreground">Pomodoro</span>
+            <span className="block text-[13px] text-muted">Foco e pausa</span>
           </span>
         </Link>
       </div>

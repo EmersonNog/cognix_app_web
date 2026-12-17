@@ -6,6 +6,7 @@ import { useAuthGuard } from "@/src/shared/view/hooks/use-auth-guard";
 import { useStudyExam } from "@/src/modules/exam/controller/use-study-exam";
 import { AppSidebar } from "@/src/shared/view/components/app-sidebar";
 import { FullPageSpinner } from "@/src/shared/view/components/spinner";
+import { PomodoroHost } from "@/src/modules/pomodoro/view/components/pomodoro-host";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -43,6 +44,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
+      {/* The Pomodoro keeps running across pages, like the app's global indicator. */}
+      <PomodoroHost uid={user.uid} />
     </div>
   );
 }
