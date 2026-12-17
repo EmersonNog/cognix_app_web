@@ -47,12 +47,23 @@ export function useMultiplayerHostLobby() {
   const doneRef = useRef(false);
   const createdRef = useRef(false);
 
-  const finish = useCallback((navigate: () => void) => {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    setDone(true);
-    navigate();
-  }, []);
+  const navigateAway = useRoomExitGuard({
+    roomId: room?.status === "waiting" && !done ? room.id : null,
+    doneRef,
+    onExitRequest: (href) => {
+      if (!closing) setCloseRequest({ href });
+    },
+  });
+
+  const finish = useCallback(
+    (navigate: () => void) => {
+      if (doneRef.current) return;
+      doneRef.current = true;
+      setDone(true);
+      navigateAway(navigate);
+    },
+    [navigateAway],
+  );
 
   const openMatch = useCallback(
     (started: MultiplayerRoom) =>
@@ -98,14 +109,6 @@ export function useMultiplayerHostLobby() {
     // Only the host's own absence closes a room: nothing to tell them, just leave.
     onClosed: () => finish(() => router.replace(MULTIPLAYER_EXIT_HREF)),
     onExpired: () => finish(() => router.replace(MULTIPLAYER_EXIT_HREF)),
-  });
-
-  useRoomExitGuard({
-    roomId: room?.status === "waiting" && !done ? room.id : null,
-    doneRef,
-    onExitRequest: (href) => {
-      if (!closing) setCloseRequest({ href });
-    },
   });
 
   function retry() {

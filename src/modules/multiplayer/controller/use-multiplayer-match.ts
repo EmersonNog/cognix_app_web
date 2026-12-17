@@ -116,6 +116,14 @@ export function useMultiplayerMatch(roomId: number) {
   const { room, round } = state;
   const uid = auth.currentUser?.uid ?? null;
 
+  const navigateAway = useRoomExitGuard({
+    roomId: room?.status === "in_progress" && !done ? room.id : null,
+    doneRef,
+    onExitRequest: (href) => {
+      if (!leaving) setExitRequest({ href });
+    },
+  });
+
   /** Ends the match screen; `href` is the link the player was heading to, else the default exit. */
   const finish = useCallback(
     (message: string | null, href: string | null = null) => {
@@ -123,10 +131,9 @@ export function useMultiplayerMatch(roomId: number) {
       doneRef.current = true;
       setDone(true);
       if (message) showMultiplayerToast(message, "error");
-      if (href) router.push(href);
-      else router.replace(MULTIPLAYER_EXIT_HREF);
+      navigateAway(() => (href ? router.push(href) : router.replace(MULTIPLAYER_EXIT_HREF)));
     },
-    [router],
+    [navigateAway, router],
   );
 
   /** The host never hears that the host closed the room; they just leave. */
@@ -186,14 +193,6 @@ export function useMultiplayerMatch(roomId: number) {
     onRoom: applyRoom,
     onClosed: closedByHost,
     onExpired: () => finish(null),
-  });
-
-  useRoomExitGuard({
-    roomId: room?.status === "in_progress" && !done ? room.id : null,
-    doneRef,
-    onExitRequest: (href) => {
-      if (!leaving) setExitRequest({ href });
-    },
   });
 
   // Questions of the match, again whenever the room's list changes.

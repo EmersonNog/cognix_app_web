@@ -46,12 +46,23 @@ export function useMultiplayerGuestLobby() {
   const [done, setDone] = useState(false);
   const doneRef = useRef(false);
 
-  const finish = useCallback((navigate: () => void) => {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    setDone(true);
-    navigate();
-  }, []);
+  const navigateAway = useRoomExitGuard({
+    roomId: room?.status === "waiting" && !wasRemoved && !done ? room.id : null,
+    doneRef,
+    onExitRequest: (href) => {
+      if (!leaving) setLeaveRequest({ href });
+    },
+  });
+
+  const finish = useCallback(
+    (navigate: () => void) => {
+      if (doneRef.current) return;
+      doneRef.current = true;
+      setDone(true);
+      navigateAway(navigate);
+    },
+    [navigateAway],
+  );
 
   /** Ends the room screen with an error toast; `href` is the link the player was heading to, if any. */
   const goHomeWith = useCallback(
@@ -90,14 +101,6 @@ export function useMultiplayerGuestLobby() {
     onRoom: applyRoom,
     onClosed: () => goHomeWith(MULTIPLAYER_TEXT.hostClosedRoom),
     onExpired: () => finish(() => router.replace(MULTIPLAYER_EXIT_HREF)),
-  });
-
-  useRoomExitGuard({
-    roomId: room?.status === "waiting" && !wasRemoved && !done ? room.id : null,
-    doneRef,
-    onExitRequest: (href) => {
-      if (!leaving) setLeaveRequest({ href });
-    },
   });
 
   const canJoin = pin.trim().length === MULTIPLAYER_PIN_LENGTH && !joining;
