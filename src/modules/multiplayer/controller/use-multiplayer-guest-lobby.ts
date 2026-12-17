@@ -7,6 +7,7 @@ import { auth } from "@/src/lib/firebase";
 import { LOBBY_SYNC_TIMING } from "@/src/modules/multiplayer/controller/multiplayer-room-sync";
 import { handOffRoom } from "@/src/modules/multiplayer/controller/multiplayer-room-handoff";
 import { showMultiplayerToast } from "@/src/modules/multiplayer/controller/multiplayer-toast";
+import { useRoomExitGuard, type RoomExitRequest } from "@/src/modules/multiplayer/controller/use-room-exit-guard";
 import { useRoomSync } from "@/src/modules/multiplayer/controller/use-room-sync";
 import { joinMultiplayerRoom } from "@/src/modules/multiplayer/model/multiplayer-api";
 import {
@@ -39,7 +40,7 @@ export function useMultiplayerGuestLobby() {
   const [room, setRoom] = useState<MultiplayerRoom | null>(null);
   const [wasRemoved, setWasRemoved] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [leaveRequest, setLeaveRequest] = useState<RoomExitRequest | null>(null);
   const [leaving, setLeaving] = useState(false);
   /** The page is done with the room (match opened, removed, closed or left): sync stops. */
   const [done, setDone] = useState(false);
@@ -52,11 +53,13 @@ export function useMultiplayerGuestLobby() {
     navigate();
   }, []);
 
+  /** Ends the room screen with an error toast; `href` is the link the player was heading to, if any. */
   const goHomeWith = useCallback(
-    (message: string) =>
+    (message: string, href: string | null = null) =>
       finish(() => {
         showMultiplayerToast(message, "error");
-        router.replace(MULTIPLAYER_EXIT_HREF);
+        if (href) router.push(href);
+        else router.replace(MULTIPLAYER_EXIT_HREF);
       }),
     [finish, router],
   );
@@ -87,6 +90,14 @@ export function useMultiplayerGuestLobby() {
     onRoom: applyRoom,
     onClosed: () => goHomeWith(MULTIPLAYER_TEXT.hostClosedRoom),
     onExpired: () => finish(() => router.replace(MULTIPLAYER_EXIT_HREF)),
+  });
+
+  useRoomExitGuard({
+    roomId: room?.status === "waiting" && !wasRemoved && !done ? room.id : null,
+    doneRef,
+    onExitRequest: (href) => {
+      if (!leaving) setLeaveRequest({ href });
+    },
   });
 
   const canJoin = pin.trim().length === MULTIPLAYER_PIN_LENGTH && !joining;
@@ -130,21 +141,22 @@ export function useMultiplayerGuestLobby() {
       finish(() => backFromMultiplayer(router));
       return;
     }
-    setConfirmingLeave(true);
+    setLeaveRequest({ href: null });
   }
 
   async function confirmLeave() {
+    const href = leaveRequest?.href ?? null;
     setLeaving(true);
     try {
       await syncRef.current?.leave();
     } catch (error) {
       setLeaving(false);
-      setConfirmingLeave(false);
-      if (isRoomNotFoundError(error)) goHomeWith(MULTIPLAYER_TEXT.hostClosedRoom);
+      setLeaveRequest(null);
+      if (isRoomNotFoundError(error)) goHomeWith(MULTIPLAYER_TEXT.hostClosedRoom, href);
       else showMultiplayerToast(humanizeMultiplayerError(error, MULTIPLAYER_REQUEST_ERRORS.leave), "error");
       return;
     }
-    finish(() => backFromMultiplayer(router));
+    finish(() => (href ? router.push(href) : backFromMultiplayer(router)));
   }
 
   return {
@@ -156,7 +168,7 @@ export function useMultiplayerGuestLobby() {
     room,
     wasRemoved,
     refreshing,
-    confirmingLeave,
+    confirmingLeave: leaveRequest !== null,
     leaving,
     interrupted,
     graceSeconds,
@@ -164,8 +176,8 @@ export function useMultiplayerGuestLobby() {
     join,
     refresh,
     back,
-    leave: () => setConfirmingLeave(true),
+    leave: () => setLeaveRequest({ href: null }),
     confirmLeave,
-    cancelLeave: () => setConfirmingLeave(false),
+    cancelLeave: () => setLeaveRequest(null),
   };
 }

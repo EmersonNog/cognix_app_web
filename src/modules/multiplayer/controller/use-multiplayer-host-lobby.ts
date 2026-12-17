@@ -7,6 +7,7 @@ import { auth } from "@/src/lib/firebase";
 import { LOBBY_SYNC_TIMING } from "@/src/modules/multiplayer/controller/multiplayer-room-sync";
 import { handOffRoom } from "@/src/modules/multiplayer/controller/multiplayer-room-handoff";
 import { showMultiplayerToast } from "@/src/modules/multiplayer/controller/multiplayer-toast";
+import { useRoomExitGuard, type RoomExitRequest } from "@/src/modules/multiplayer/controller/use-room-exit-guard";
 import { useRoomSync } from "@/src/modules/multiplayer/controller/use-room-sync";
 import { createMultiplayerRoom } from "@/src/modules/multiplayer/model/multiplayer-api";
 import {
@@ -39,7 +40,7 @@ export function useMultiplayerHostLobby() {
   const [refreshing, setRefreshing] = useState(false);
   const [starting, setStarting] = useState(false);
   const [removingIds, setRemovingIds] = useState<number[]>([]);
-  const [confirmingClose, setConfirmingClose] = useState(false);
+  const [closeRequest, setCloseRequest] = useState<RoomExitRequest | null>(null);
   const [closing, setClosing] = useState(false);
   /** The page is done with the room (match opened, room closed or left): sync stops. */
   const [done, setDone] = useState(false);
@@ -99,6 +100,14 @@ export function useMultiplayerHostLobby() {
     onExpired: () => finish(() => router.replace(MULTIPLAYER_EXIT_HREF)),
   });
 
+  useRoomExitGuard({
+    roomId: room?.status === "waiting" && !done ? room.id : null,
+    doneRef,
+    onExitRequest: (href) => {
+      if (!closing) setCloseRequest({ href });
+    },
+  });
+
   function retry() {
     setPhase("loading");
     setErrorMessage("");
@@ -148,22 +157,23 @@ export function useMultiplayerHostLobby() {
       finish(() => backFromMultiplayer(router));
       return;
     }
-    setConfirmingClose(true);
+    setCloseRequest({ href: null });
   }
 
   async function confirmClose() {
+    const href = closeRequest?.href ?? null;
     setClosing(true);
     try {
       await syncRef.current?.leave();
     } catch (error) {
       if (!isRoomNotFoundError(error)) {
         setClosing(false);
-        setConfirmingClose(false);
+        setCloseRequest(null);
         showMultiplayerToast(humanizeMultiplayerError(error, MULTIPLAYER_REQUEST_ERRORS.leave));
         return;
       }
     }
-    finish(() => backFromMultiplayer(router));
+    finish(() => (href ? router.push(href) : backFromMultiplayer(router)));
   }
 
   return {
@@ -173,7 +183,7 @@ export function useMultiplayerHostLobby() {
     refreshing,
     starting,
     removingIds,
-    confirmingClose,
+    confirmingClose: closeRequest !== null,
     closing,
     interrupted,
     graceSeconds,
@@ -183,6 +193,6 @@ export function useMultiplayerHostLobby() {
     start,
     back,
     confirmClose,
-    cancelClose: () => setConfirmingClose(false),
+    cancelClose: () => setCloseRequest(null),
   };
 }

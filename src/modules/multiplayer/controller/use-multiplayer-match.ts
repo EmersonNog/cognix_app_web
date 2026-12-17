@@ -6,6 +6,7 @@ import { auth } from "@/src/lib/firebase";
 import { MATCH_SYNC_TIMING } from "@/src/modules/multiplayer/controller/multiplayer-room-sync";
 import { handedOffRoom } from "@/src/modules/multiplayer/controller/multiplayer-room-handoff";
 import { showMultiplayerToast } from "@/src/modules/multiplayer/controller/multiplayer-toast";
+import { useRoomExitGuard, type RoomExitRequest } from "@/src/modules/multiplayer/controller/use-room-exit-guard";
 import { useRoomSync } from "@/src/modules/multiplayer/controller/use-room-sync";
 import { fetchMultiplayerRoom, leaveMultiplayerRoom } from "@/src/modules/multiplayer/model/multiplayer-api";
 import {
@@ -101,7 +102,7 @@ export function useMultiplayerMatch(roomId: number) {
   const [questions, setQuestions] = useState<QuestionsState | null>(null);
   const [questionsAttempt, setQuestionsAttempt] = useState(0);
   const [now, setNow] = useState(0);
-  const [confirmingExit, setConfirmingExit] = useState(false);
+  const [exitRequest, setExitRequest] = useState<RoomExitRequest | null>(null);
   const [leaving, setLeaving] = useState(false);
   /** The page is done with the room (left, closed, removed or connection lost): sync stops. */
   const [done, setDone] = useState(false);
@@ -115,13 +116,15 @@ export function useMultiplayerMatch(roomId: number) {
   const { room, round } = state;
   const uid = auth.currentUser?.uid ?? null;
 
+  /** Ends the match screen; `href` is the link the player was heading to, else the default exit. */
   const finish = useCallback(
-    (message: string | null) => {
+    (message: string | null, href: string | null = null) => {
       if (doneRef.current) return;
       doneRef.current = true;
       setDone(true);
       if (message) showMultiplayerToast(message, "error");
-      router.replace(MULTIPLAYER_EXIT_HREF);
+      if (href) router.push(href);
+      else router.replace(MULTIPLAYER_EXIT_HREF);
     },
     [router],
   );
@@ -183,6 +186,14 @@ export function useMultiplayerMatch(roomId: number) {
     onRoom: applyRoom,
     onClosed: closedByHost,
     onExpired: () => finish(null),
+  });
+
+  useRoomExitGuard({
+    roomId: room?.status === "in_progress" && !done ? room.id : null,
+    doneRef,
+    onExitRequest: (href) => {
+      if (!leaving) setExitRequest({ href });
+    },
   });
 
   // Questions of the match, again whenever the room's list changes.
@@ -304,11 +315,12 @@ export function useMultiplayerMatch(roomId: number) {
   /** Close (×) or "Voltar para o início": a match in progress asks first. */
   function requestExit() {
     if (leaving) return;
-    if (inProgress) setConfirmingExit(true);
+    if (inProgress) setExitRequest({ href: null });
     else void exit();
   }
 
   async function exit() {
+    const href = exitRequest?.href ?? null;
     leavingRef.current = true;
     setLeaving(true);
     if (room && !finished) {
@@ -320,13 +332,13 @@ export function useMultiplayerMatch(roomId: number) {
         if (!isRoomNotFoundError(error)) {
           leavingRef.current = false;
           setLeaving(false);
-          setConfirmingExit(false);
+          setExitRequest(null);
           showMultiplayerToast(humanizeMultiplayerError(error, MULTIPLAYER_REQUEST_ERRORS.leave), "error");
           return;
         }
       }
     }
-    finish(null);
+    finish(null, href);
   }
 
   return {
@@ -351,7 +363,7 @@ export function useMultiplayerMatch(roomId: number) {
     remainingSeconds,
     round,
     finished,
-    confirmingExit,
+    confirmingExit: exitRequest !== null,
     leaving,
     showConnectionOverlay: interrupted && !leaving && !finished,
     graceSeconds,
@@ -359,6 +371,6 @@ export function useMultiplayerMatch(roomId: number) {
     submit,
     requestExit,
     confirmExit: () => void exit(),
-    cancelExit: () => setConfirmingExit(false),
+    cancelExit: () => setExitRequest(null),
   };
 }
