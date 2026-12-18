@@ -1,6 +1,7 @@
 import { api } from "@/src/lib/api-client";
 import { isJsonObject } from "@/src/lib/json";
 import { postChatMessages } from "@/src/modules/ai-chat/model/ai-chat-api";
+import { parseOabForecast } from "@/src/modules/oab-mock/model/oab-mock-api";
 import type { AiChatMessage } from "@/src/modules/ai-chat/model/ai-chat";
 import {
   MENTOR_NAME,
@@ -197,6 +198,7 @@ export function parseMentorToday(payload: unknown): MentorToday {
     mood: parseMood(record(root.checkin).mood),
     reviewsDueToday: int(record(root.reviews).due_today),
     reports: parseReportsBlock(root.reports),
+    oabForecast: parseOabForecast(root.oab_forecast),
   };
 }
 

@@ -8,14 +8,18 @@ import { AppSidebar } from "@/src/shared/view/components/app-sidebar";
 import { FullPageSpinner } from "@/src/shared/view/components/spinner";
 import { PomodoroHost } from "@/src/modules/pomodoro/view/components/pomodoro-host";
 import { MULTIPLAYER_MATCH_PATH } from "@/src/modules/multiplayer/model/multiplayer-routes";
+import { OAB_MOCK_EXAM_HREF } from "@/src/modules/oab-mock/model/oab-mock-types";
 import { MultiplayerToastHost } from "@/src/modules/multiplayer/view/components/multiplayer-toast-host";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  // The question session, its result and a multiplayer match open full screen, like the
-  // app's pushed routes: no phone tab bar; the page pins its own header and bottom actions.
-  const fullScreen = pathname.startsWith("/treino/sessao") || pathname.startsWith(MULTIPLAYER_MATCH_PATH);
+  // The question session, its result, a multiplayer match and the OAB simulado open full screen,
+  // like the app's pushed routes: no phone tab bar; the page pins its own header and bottom actions.
+  const fullScreen =
+    pathname.startsWith("/treino/sessao") ||
+    pathname.startsWith(MULTIPLAYER_MATCH_PATH) ||
+    pathname.startsWith(OAB_MOCK_EXAM_HREF);
   // Desktop pages use the full web canvas; only focus flows stay centered.
   const widePage = !fullScreen;
   const hidePhoneTabBar = fullScreen;

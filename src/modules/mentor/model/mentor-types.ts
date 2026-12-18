@@ -1,3 +1,5 @@
+import type { OabForecast } from "@/src/modules/oab-mock/model/oab-mock-types";
+
 /**
  * Mentoria (`GET /mentor/today`, `POST /mentor/chat`, `/mentor/reports`): the
  * daily summary and the weekly/monthly reports the Mestre Pirangi writes from
@@ -124,6 +126,8 @@ export interface MentorToday {
   reviewsDueToday: number;
   /** Latest weekly and monthly reports, for the "Relatórios" section. */
   reports: MentorReportsBlock;
+  /** Previsão de acertos of the OAB 1st phase; null when the student's exam is not the OAB. */
+  oabForecast: OabForecast | null;
 }
 
 /* ─── Relatórios (`GET /mentor/reports`, `/mentor/reports/{id}`, `/pdf`) ─── */

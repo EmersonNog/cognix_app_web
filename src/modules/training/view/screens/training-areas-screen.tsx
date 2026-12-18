@@ -20,6 +20,7 @@ import {
   trainingSubjectCover,
 } from "@/src/modules/training/view/components/training-areas-covers";
 import { StudyModePanel } from "@/src/modules/study-guide/view/components/study-mode-panel";
+import { OabMockEntryLink } from "@/src/modules/oab-mock/view/components/oab-mock-entry-link";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
 import {
   CoverCard,
@@ -77,6 +78,7 @@ export function TrainingAreasScreen({ area }: { area: string }) {
               : "Escolha uma área. As questões são liberadas com um plano ativo."
           }
         />
+        {exam === "oab" && <OabMockEntryLink className="mb-6 max-w-xl" />}
         <LockedContent />
       </div>
     );
@@ -101,6 +103,7 @@ export function TrainingAreasScreen({ area }: { area: string }) {
         search={ctrl.search}
         onSearch={ctrl.setSearch}
         showBack={singleArea === null}
+        oabMock={exam === "oab"}
       />
     );
   }
@@ -310,6 +313,7 @@ function SelectedArea({
   search,
   onSearch,
   showBack,
+  oabMock,
 }: {
   discipline: string;
   allSubjects: SubcategoryItem[];
@@ -318,6 +322,8 @@ function SelectedArea({
   search: string;
   onSearch: (value: string) => void;
   showBack: boolean;
+  /** OAB students get the 80-question simulado above the subjects. */
+  oabMock: boolean;
 }) {
   const art = trainingAreaArt(discipline);
 
@@ -346,6 +352,8 @@ function SelectedArea({
             titleSize={28}
             className="h-[200px] rounded-[20px]! sm:h-[240px] xl:h-[260px]"
           />
+
+          {oabMock && <OabMockEntryLink className="mt-4" />}
 
           <div className="mt-8">
             <SectionTitle title="Matérias" />

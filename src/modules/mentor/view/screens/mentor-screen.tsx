@@ -28,6 +28,8 @@ import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-note
 import { examCountdownLabel, parseStudyExam } from "@/src/modules/exam/model/exam-types";
 import { dueReviewsSessionHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import { LockedPreview } from "@/src/shared/view/components/locked-preview";
+import { oabMockHomeHref, type OabForecast } from "@/src/modules/oab-mock/model/oab-mock-types";
+import { OabForecastCard } from "@/src/modules/oab-mock/view/components/oab-forecast-card";
 import {
   ButtonLink,
   ChoiceChips,
@@ -111,6 +113,7 @@ function MentorSections({ data, checkin }: { data: MentorToday; checkin: Checkin
           <FrequencySection frequency={data.frequency} />
         </div>
         <div className="min-w-0">
+          {data.oabForecast && <OabForecastSection forecast={data.oabForecast} />}
           <AttentionSection items={data.attention} />
           <ReportsSection reports={data.reports} />
           {data.achievements.length > 0 && <AchievementsSection items={data.achievements} />}
@@ -406,6 +409,24 @@ function AchievementsSection({ items }: { items: MentorAchievement[] }) {
   );
 }
 
+/* ─── 6a. Previsão de acertos (OAB only) and the simulado ─── */
+
+function OabForecastSection({ forecast }: { forecast: OabForecast }) {
+  return (
+    <Section>
+      <SectionTitle title="Previsão de acertos" subtitle="1ª fase da OAB" />
+      <OabForecastCard
+        forecast={forecast}
+        action={
+          <ButtonLink href={oabMockHomeHref("mentoria")} size="md">
+            Fazer um simulado
+          </ButtonLink>
+        }
+      />
+    </Section>
+  );
+}
+
 /* ─── 6b. Relatórios: the latest closed week and month ─── */
 
 function ReportsSection({ reports }: { reports: MentorReportsBlock }) {
@@ -535,5 +556,6 @@ const LOCKED_SAMPLE: MentorToday = (() => {
       },
       unseen: true,
     },
+    oabForecast: null,
   };
 })();
