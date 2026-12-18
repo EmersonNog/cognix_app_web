@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
   DEFAULT_ROUND_SIZE,
-  isRandomSession,
+  mixedSessionKind,
   parseRoundSizeParam,
   parseSessionModeParam,
   parseTemasParam,
@@ -24,6 +24,7 @@ export default async function SessaoPage({
     trilha?: string;
     unidade?: string;
     checkpoint?: string;
+    area?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -33,13 +34,16 @@ export default async function SessaoPage({
   if (!disciplina || !subcategoria) redirect("/treino");
 
   const trail = parseTrailSourceParams(params);
+  const mixed = mixedSessionKind(disciplina, subcategoria);
   // A trail unit is a round, a trail checkpoint its own mode; both use the app's default size.
-  // The random round (whole exam) is always a round too.
+  // The random round (whole exam) is always a round; due reviews and the Caderno de erros always review rounds.
   const mode = trail
     ? (trail.kind === "checkpoint" ? "checkpoint" : "round")
-    : isRandomSession(disciplina, subcategoria)
+    : mixed === "random"
       ? "round"
-      : parseSessionModeParam(params.modo);
+      : mixed
+        ? "review"
+        : parseSessionModeParam(params.modo);
   if (!trail && mode === "checkpoint") redirect("/trilha");
 
   return (
@@ -48,8 +52,9 @@ export default async function SessaoPage({
       subcategoria={subcategoria}
       mode={mode}
       roundSize={trail ? DEFAULT_ROUND_SIZE : parseRoundSizeParam(params.tamanho)}
-      temas={mode === "full" || trail ? [] : parseTemasParam(params.assunto)}
+      temas={mode === "full" || trail || mixed ? [] : parseTemasParam(params.assunto)}
       trail={trail}
+      notebookArea={mixed === "notebook" ? params.area?.trim() || null : null}
     />
   );
 }

@@ -4,9 +4,11 @@ import { postChatMessages } from "@/src/modules/ai-chat/model/ai-chat-api";
 import type { AiChatMessage } from "@/src/modules/ai-chat/model/ai-chat";
 import {
   MENTOR_NAME,
+  MENTOR_PLAN_REVIEWS,
   type MentorAttentionItem,
   type MentorDay,
   type MentorFrequencyStatus,
+  type MentorMood,
   type MentorPlanItem,
   type MentorToday,
 } from "@/src/modules/mentor/model/mentor-types";
@@ -14,6 +16,11 @@ import {
 /** `GET /mentor/today`: the day's message, goal, plan, frequency, attention points and achievements. */
 export async function fetchMentorToday(): Promise<MentorToday> {
   return parseMentorToday(await api.get<unknown>("/mentor/today"));
+}
+
+/** `PUT /mentor/checkin`: today's mood; answers with the updated day (goal and summary follow the mood). */
+export async function putMentorCheckin(mood: MentorMood): Promise<MentorToday> {
+  return parseMentorToday(await api.put<unknown>("/mentor/checkin", { mood }));
 }
 
 /** `POST /mentor/chat`: same body, reply and errors as `/ai/chat`; text only. */
@@ -72,14 +79,16 @@ function parseStatus(raw: unknown): MentorFrequencyStatus {
 function parsePlanItem(item: JsonRecord): MentorPlanItem[] {
   const subcategory = text(item.subcategory);
   const count = int(item.count);
-  if (!subcategory || count === 0) return [];
+  const reason = text(item.reason);
+  // The due-reviews line has no subject: it opens the reviews round.
+  if ((!subcategory && reason !== MENTOR_PLAN_REVIEWS) || count === 0) return [];
   return [
     {
       discipline: text(item.discipline),
       subcategory,
       tema: text(item.tema) || null,
       count,
-      reason: text(item.reason),
+      reason,
       detail: text(item.detail),
     },
   ];
@@ -121,9 +130,13 @@ export function parseMentorToday(payload: unknown): MentorToday {
     messageUpdatedAt: parseInstant(root.message_updated_at),
     goal: {
       todayTarget: int(goal.today_target),
+      challenge: optionalInt(goal.challenge),
+      todayText: text(goal.today_text),
       answeredToday: int(goal.answered_today),
       weeklyTarget: int(goal.weekly_target),
       weeklyDone: int(goal.weekly_done),
+      monthlyTarget: int(goal.monthly_target),
+      monthlyDone: int(goal.monthly_done),
     },
     plan: records(root.plan).flatMap(parsePlanItem),
     frequency: {
@@ -144,7 +157,15 @@ export function parseMentorToday(payload: unknown): MentorToday {
           exam: text(exam.exam),
           examDate: parseDay(exam.exam_date)?.date ?? null,
           daysLeft: optionalInt(exam.days_left),
+          questionsUntilExam: optionalInt(exam.questions_until_exam),
         }
       : null,
+    mood: parseMood(record(root.checkin).mood),
+    reviewsDueToday: int(record(root.reviews).due_today),
   };
+}
+
+function parseMood(raw: unknown): MentorMood | null {
+  const value = text(raw).toLowerCase();
+  return value === "cansado" || value === "normal" || value === "animado" ? value : null;
 }

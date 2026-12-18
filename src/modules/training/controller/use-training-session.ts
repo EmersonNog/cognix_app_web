@@ -206,6 +206,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
       roundSize: state.roundSize,
       temas: state.temas,
       trail: state.trail,
+      notebookArea: state.notebookArea,
     };
     dispatch({ type: "LOADING", setup });
     setCheckpointReport(undefined);

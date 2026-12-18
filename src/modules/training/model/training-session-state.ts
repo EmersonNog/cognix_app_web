@@ -21,6 +21,11 @@ export interface TrainingSessionSetup {
   temas: string[];
   /** Trail unit or checkpoint the questions come from; null for subject training. */
   trail: TrailSessionSource | null;
+  /**
+   * Caderno de erros session: the area of the matéria filter (the label keeps
+   * only the matéria); null for every other session or no area given.
+   */
+  notebookArea: string | null;
 }
 
 /** Answers keyed by question id. */

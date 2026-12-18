@@ -1,12 +1,14 @@
 import {
   fetchAllQuestions,
+  fetchDueReviewsRound,
+  fetchNotebookRound,
   fetchQuestionRound,
   fetchQuestionsByIds,
   fetchRandomRound,
   fetchTrailRound,
 } from "@/src/modules/training/model/training-api";
 import { readLatestSession, snapshotMode } from "@/src/modules/training/model/session-persistence";
-import { isRandomSession } from "@/src/modules/training/model/training-routes";
+import { mixedSessionKind, notebookSessionFilter } from "@/src/modules/training/model/training-routes";
 import type {
   TrainingSessionLoad,
   TrainingSessionSetup,
@@ -47,8 +49,17 @@ async function loadFreshQuestions(
   setup: TrainingSessionSetup,
 ): Promise<QuestionItem[]> {
   if (setup.trail) return (await fetchTrailRound(setup.trail, setup.roundSize, discipline, subcategory)).items;
-  if (isRandomSession(discipline, subcategory)) {
-    return (await fetchRandomRound(setup.roundSize, discipline, subcategory)).items;
+  switch (mixedSessionKind(discipline, subcategory)) {
+    case "random":
+      return (await fetchRandomRound(setup.roundSize, discipline, subcategory)).items;
+    case "reviews":
+      return (await fetchDueReviewsRound(setup.roundSize, discipline, subcategory)).items;
+    case "notebook": {
+      const filter = notebookSessionFilter(subcategory, setup.notebookArea);
+      return (await fetchNotebookRound(filter, setup.roundSize, discipline, subcategory)).items;
+    }
+    case null:
+      break;
   }
   if (setup.mode === "full") return shuffle(await fetchAllQuestions(discipline, subcategory));
   const round = await fetchQuestionRound(

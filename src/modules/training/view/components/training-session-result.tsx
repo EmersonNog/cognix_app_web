@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useQuestionProgress } from "@/src/modules/training/controller/use-question-progress";
 import type { CheckpointReport } from "@/src/modules/training/controller/use-training-session";
-import { isRandomSession } from "@/src/modules/training/model/training-routes";
+import {
+  NOTEBOOK_ALL_SUBCATEGORY,
+  NOTEBOOK_DISCIPLINE,
+  REVIEWS_SUBCATEGORY,
+  mixedSessionKind,
+} from "@/src/modules/training/model/training-routes";
 import { SessionActionBar, SessionTopBar } from "@/src/modules/training/view/components/training-session-action-bar";
 import { AnswerBubble } from "@/src/modules/training/view/components/training-session-answer-bubble";
 import { isImageUrl } from "@/src/modules/training/view/components/training-session-content";
@@ -58,6 +63,25 @@ function countsLabel(outcomes: (boolean | null)[]): string {
   ].join(", ");
 }
 
+/** The line under the score: what kind of session this was. */
+function sessionTitle(discipline: string, subcategory: string, mode: TrainingSessionMode): string {
+  switch (mixedSessionKind(discipline, subcategory)) {
+    case "random":
+      return "Rodada aleatória";
+    case "reviews":
+      return REVIEWS_SUBCATEGORY;
+    case "notebook":
+      return subcategory === NOTEBOOK_ALL_SUBCATEGORY ? NOTEBOOK_DISCIPLINE : `${NOTEBOOK_DISCIPLINE}: ${subcategory}`;
+    case null:
+      break;
+  }
+  if (!subcategory.trim() || subcategory === discipline) return discipline;
+  if (mode === "round") return `Rodada de ${subcategory}`;
+  if (mode === "review") return `Revisão de ${subcategory}`;
+  if (mode === "checkpoint") return subcategory;
+  return `Simulado de ${subcategory}`;
+}
+
 /** Flat result view (training_results_screen.dart): big score, gabarito, time, next step. */
 export function SessionResult({
   discipline,
@@ -94,17 +118,7 @@ export function SessionResult({
   const [gabaritoOpen, setGabaritoOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(false);
   const outcomes = questions.map((question) => isCorrect[question.id] ?? null);
-  const title = isRandomSession(discipline, subcategory)
-    ? "Rodada aleatória"
-    : !subcategory.trim() || subcategory === discipline
-      ? discipline
-      : mode === "round"
-        ? `Rodada de ${subcategory}`
-        : mode === "review"
-          ? `Revisão de ${subcategory}`
-          : mode === "checkpoint"
-            ? subcategory
-            : `Simulado de ${subcategory}`;
+  const title = sessionTitle(discipline, subcategory, mode);
   const perQuestion =
     result.answeredQuestions === 0 ? "—" : formatElapsed(result.elapsedSeconds / result.answeredQuestions);
   return (
@@ -299,12 +313,13 @@ function RoundActions({
   detailHref: string;
   onNext: () => void;
 }) {
-  // The random round draws from the whole exam (already-answered questions fill it): always one more.
+  // Mixed rounds (random, due reviews, Caderno de erros) have no subject progress:
+  // the action stays and an empty next round says so.
   const { loading, progress } = useQuestionProgress(
     discipline,
     subcategory,
     temas,
-    !isRandomSession(discipline, subcategory),
+    mixedSessionKind(discipline, subcategory) === null,
   );
   const hasMore =
     progress === null ||

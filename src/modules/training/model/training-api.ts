@@ -152,6 +152,31 @@ export function fetchRandomRound(size: number, discipline: string, subcategory: 
     .then((res) => parseQuestionRound(res, { mode: "new", size, discipline, subcategory }));
 }
 
+/** `GET /reviews/today`: spaced reviews due today, oldest due first. Each question keeps its own matéria. */
+export function fetchDueReviewsRound(size: number, discipline: string, subcategory: string): Promise<QuestionRound> {
+  return api
+    .get<ApiRecord>(`/reviews/today?${new URLSearchParams({ size: String(size) })}`)
+    .then((res) => parseQuestionRound(res, { mode: "review", size, discipline, subcategory }));
+}
+
+/**
+ * `GET /error-notebook/round`: "Praticar estas", notebook questions under the
+ * list's filter (area and matéria pair; null = the whole notebook), random order.
+ */
+export function fetchNotebookRound(
+  filter: { discipline: string; subcategory: string } | null,
+  size: number,
+  discipline: string,
+  subcategory: string,
+): Promise<QuestionRound> {
+  const params = new URLSearchParams({ size: String(size) });
+  if (filter?.discipline) params.set("discipline", filter.discipline);
+  if (filter?.subcategory) params.set("subcategory", filter.subcategory);
+  return api
+    .get<ApiRecord>(`/error-notebook/round?${params}`)
+    .then((res) => parseQuestionRound(res, { mode: "review", size, discipline, subcategory }));
+}
+
 /** OAB: most cited law articles of a matéria; empty while the list is unreviewed. */
 export function fetchOabArticles(subcategory: string): Promise<OabArticle[]> {
   return api

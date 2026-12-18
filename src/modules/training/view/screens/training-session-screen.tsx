@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 import { useTrainingSession } from "@/src/modules/training/controller/use-training-session";
-import { isRandomSession, trainingDetailHref } from "@/src/modules/training/model/training-routes";
+import {
+  mixedSessionKind,
+  notebookSessionFilter,
+  trainingDetailHref,
+  type MixedSessionKind,
+} from "@/src/modules/training/model/training-routes";
+import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
+import { MENTORIA_HREF } from "@/src/modules/mentor/model/mentor-types";
 import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import { TRAIL_CHECKPOINT_SIZE } from "@/src/modules/trail/model/trail-types";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
@@ -32,6 +39,8 @@ interface Props {
   temas: string[];
   /** Trail unit or checkpoint; the close button then goes back to the trail. */
   trail: TrailSessionSource | null;
+  /** Caderno de erros session: the area of its matéria filter. */
+  notebookArea: string | null;
 }
 
 const EMPTY_MESSAGES: Record<TrainingSessionMode, string> = {
@@ -48,12 +57,39 @@ const RESTORED_MESSAGES: Record<TrainingSessionMode, string> = {
   checkpoint: "Checkpoint restaurado. Continue de onde parou.",
 };
 
+/** Empty round of a mixed session (the mode's message does not fit them). */
+const MIXED_EMPTY_MESSAGES: Record<MixedSessionKind, string> = {
+  random: "Não há questões para sortear agora.",
+  reviews: "Nenhuma revisão para hoje.",
+  notebook: "Nenhuma questão no caderno de erros.",
+};
+
+/** Where the close button goes: the screen the session was opened from (the notebook under the same filter). */
+function closeHref(
+  discipline: string,
+  subcategory: string,
+  trail: TrailSessionSource | null,
+  notebookArea: string | null,
+): string {
+  if (trail) return "/trilha";
+  switch (mixedSessionKind(discipline, subcategory)) {
+    case "random":
+      return "/treino";
+    case "reviews":
+      return MENTORIA_HREF;
+    case "notebook":
+      return errorNotebookHref({ origin: "treino", filter: notebookSessionFilter(subcategory, notebookArea) });
+    case null:
+      return trainingDetailHref(discipline, subcategory);
+  }
+}
+
 /** Question session (pages/training/session): statement, cartão-resposta alternatives, hint, actions. */
-export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSize, temas, trail }: Props) {
-  const session = useTrainingSession(disciplina, subcategoria, { mode, roundSize, temas, trail });
-  // Trail sessions return to the trail (app's _close pops back to TrailTab); the random round to Questões.
-  const random = isRandomSession(disciplina, subcategoria);
-  const detailHref = trail ? "/trilha" : random ? "/treino" : trainingDetailHref(disciplina, subcategoria);
+export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSize, temas, trail, notebookArea }: Props) {
+  const session = useTrainingSession(disciplina, subcategoria, { mode, roundSize, temas, trail, notebookArea });
+  // Trail sessions return to the trail (app's _close pops back to TrailTab); mixed ones to where they started.
+  const mixed = mixedSessionKind(disciplina, subcategoria);
+  const detailHref = closeHref(disciplina, subcategoria, trail, notebookArea);
   const [reportOpen, setReportOpen] = useState(false);
   // Question whose report went through: its confirmation shows while it is on screen.
   const [reportedQuestionId, setReportedQuestionId] = useState<number | null>(null);
@@ -84,8 +120,8 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
         <CloseBar href={detailHref} />
         <p className="py-16 text-center font-[family-name:var(--font-reading)] text-[15px] text-muted">
           {session.phase === "empty"
-            ? random
-              ? "Não há questões para sortear agora."
+            ? mixed
+              ? MIXED_EMPTY_MESSAGES[mixed]
               : EMPTY_MESSAGES[session.mode]
             : "Não foi possível carregar as questões."}
         </p>
@@ -172,9 +208,9 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
           </div>
         )}
 
-        {/* Like the app (TrainingSessionQuestionCard): one muted line, the discipline only; a random round names each question's matéria. */}
+        {/* Like the app (TrainingSessionQuestionCard): one muted line, the discipline only; a mixed round names each question's matéria. */}
         <p className="mb-2 truncate text-[13px] text-muted">
-          {random ? [q.discipline, q.subcategory].filter(Boolean).join(" · ") : disciplina}
+          {mixed ? [q.discipline, q.subcategory].filter(Boolean).join(" · ") : disciplina}
         </p>
         <QuestionContent content={q.statement} />
         {q.alternativesIntroduction?.trim() && (

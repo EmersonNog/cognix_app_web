@@ -18,12 +18,13 @@ interface Props {
   roundSize: number;
   temas: string[];
   trail: TrailSessionSource | null;
+  notebookArea: string | null;
 }
 
-export function SessaoPageClient({ disciplina, subcategoria, mode, roundSize, temas, trail }: Props) {
+export function SessaoPageClient({ disciplina, subcategoria, mode, roundSize, temas, trail, notebookArea }: Props) {
   // A new subject, mode or trail item is a new session, not an update of the current one.
   const trailKey = trail ? [trail.slug, trail.kind === "unit" ? trail.unitId : trail.checkpointId] : [];
-  const sessionKey = [disciplina, subcategoria, mode, roundSize, ...temas, ...trailKey].join("\u0000");
+  const sessionKey = [disciplina, subcategoria, mode, roundSize, ...temas, ...trailKey, notebookArea ?? ""].join("\u0000");
   return (
     <TrainingSessionScreen
       key={sessionKey}
@@ -33,6 +34,7 @@ export function SessaoPageClient({ disciplina, subcategoria, mode, roundSize, te
       roundSize={roundSize}
       temas={temas}
       trail={trail}
+      notebookArea={notebookArea}
     />
   );
 }

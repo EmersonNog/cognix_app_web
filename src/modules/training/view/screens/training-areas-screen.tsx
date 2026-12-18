@@ -9,6 +9,7 @@ import { useSubjectStatuses } from "@/src/modules/training/controller/use-subjec
 import { useTrainingAreas } from "@/src/modules/training/controller/use-training-areas";
 import { MULTIPLAYER_INTRO_HREF } from "@/src/modules/multiplayer/model/multiplayer-routes";
 import { MENTORIA_HREF } from "@/src/modules/mentor/model/mentor-types";
+import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
 import { trainingAreaHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import type { SubcategoryItem, SubjectStatus } from "@/src/modules/training/model/training-types";
 import { IncludeVestibularesSwitch } from "@/src/modules/training/view/components/include-vestibulares-switch";
@@ -269,6 +270,22 @@ export function TrainingAreasScreen({ area }: { area: string }) {
               <StudyModePanel />
             </div>
           </div>
+          {/* Outside the six shortcuts (a seventh tile would leave holes in their grid). */}
+          <Link
+            href={errorNotebookHref({ origin: "treino", filter: null })}
+            className="mt-4 flex items-center gap-3 rounded-[16px] border border-border px-4 py-3.5 transition hover:bg-surface-low"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-highlight text-on-highlight" aria-hidden>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5a2.5 2.5 0 0 0 0 5H19" />
+                <path d="m9.5 8.5 4 4M13.5 8.5l-4 4" />
+              </svg>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-foreground">Caderno de erros</span>
+              <span className="block text-[13px] text-muted">Revise o que você errou</span>
+            </span>
+          </Link>
         </aside>
       </div>
     </div>

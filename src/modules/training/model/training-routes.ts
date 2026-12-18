@@ -94,6 +94,68 @@ export function isRandomSession(discipline: string, subcategory: string): boolea
   return discipline === RANDOM_DISCIPLINE && subcategory === RANDOM_SUBCATEGORY;
 }
 
+/**
+ * Mentoria's due spaced reviews and the Caderno de erros' "Praticar estas":
+ * like the random round, sessions of their own (same labels as the app, so
+ * `/sessions` resumes across both) whose answers count for each question's
+ * own matéria. Both are review-mode rounds.
+ */
+export const REVIEWS_DISCIPLINE = "Revisões";
+export const REVIEWS_SUBCATEGORY = "Revisões de hoje";
+export const NOTEBOOK_DISCIPLINE = "Caderno de erros";
+/** Notebook session label without a matéria filter; filtered sessions are labeled with the matéria. */
+export const NOTEBOOK_ALL_SUBCATEGORY = "Todas as matérias";
+/** Size of the due-reviews round (the API's default and largest). */
+export const REVIEWS_ROUND_SIZE = 20;
+
+/** Sessions mixing matérias, drawn from somewhere other than one subject. */
+export type MixedSessionKind = "random" | "reviews" | "notebook";
+
+export function mixedSessionKind(discipline: string, subcategory: string): MixedSessionKind | null {
+  if (isRandomSession(discipline, subcategory)) return "random";
+  if (discipline === REVIEWS_DISCIPLINE && subcategory === REVIEWS_SUBCATEGORY) return "reviews";
+  if (discipline === NOTEBOOK_DISCIPLINE && subcategory.trim()) return "notebook";
+  return null;
+}
+
+/** "Revisar agora": the round of spaced reviews due today. */
+export function dueReviewsSessionHref(): string {
+  return trainingSessionHref({
+    discipline: REVIEWS_DISCIPLINE,
+    subcategory: REVIEWS_SUBCATEGORY,
+    mode: "review",
+    roundSize: REVIEWS_ROUND_SIZE,
+    temas: [],
+  });
+}
+
+/**
+ * "Praticar estas": a round of the Caderno de erros under its filter. The
+ * filter is a (discipline, matéria) pair (the same matéria may exist in two
+ * areas); the label keeps only the matéria, the area rides in `?area=`.
+ */
+export function notebookSessionHref(filter: { discipline: string; subcategory: string } | null): string {
+  const href = trainingSessionHref({
+    discipline: NOTEBOOK_DISCIPLINE,
+    subcategory: filter?.subcategory || NOTEBOOK_ALL_SUBCATEGORY,
+    mode: "review",
+    roundSize: DEFAULT_ROUND_SIZE,
+    temas: [],
+  });
+  return filter?.discipline ? `${href}&${new URLSearchParams({ area: filter.discipline })}` : href;
+}
+
+/**
+ * The notebook filter behind a session label: null for "Todas as matérias",
+ * otherwise the matéria with its area (empty when the link had none).
+ */
+export function notebookSessionFilter(
+  subcategory: string,
+  area: string | null,
+): { discipline: string; subcategory: string } | null {
+  return subcategory === NOTEBOOK_ALL_SUBCATEGORY ? null : { discipline: area ?? "", subcategory };
+}
+
 /** A round drawn from the whole exam. */
 export function randomSessionHref(roundSize: number): string {
   return trainingSessionHref({
