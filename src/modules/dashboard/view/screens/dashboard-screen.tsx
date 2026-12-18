@@ -19,7 +19,7 @@ import {
   SectionTitle,
   Stat,
   StatRow,
-  tapAreaClass,
+  textLinkClass,
 } from "@/src/shared/view/components/cognix-ui";
 import type { HomeRecommendationItem } from "@/src/modules/dashboard/model/dashboard-types";
 import { levelLabel } from "@/src/modules/profile/model/profile-level";
@@ -87,8 +87,6 @@ export function DashboardScreen() {
     </div>
   );
 }
-
-const textLinkClass = `text-[15px] font-semibold text-foreground underline-offset-4 hover:underline ${tapAreaClass}`;
 
 /* ─── Treinar (TrainingModesSection): the web only has Questões ─── */
 

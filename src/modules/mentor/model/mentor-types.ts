@@ -1,6 +1,7 @@
 /**
- * Mentoria (`GET /mentor/today`, `POST /mentor/chat`): the daily summary the
- * Mestre Pirangi writes from the student's own numbers, as the app's Mentoria screen.
+ * Mentoria (`GET /mentor/today`, `POST /mentor/chat`, `/mentor/reports`): the
+ * daily summary and the weekly/monthly reports the Mestre Pirangi writes from
+ * the student's own numbers, as the app's Mentoria screen.
  */
 
 export const MENTOR_NAME = "Mestre Pirangi";
@@ -10,6 +11,7 @@ export const MENTOR_PORTRAIT = "/tutors/pirangi.png";
 export const MENTOR_COVER = "/covers/mentoria.jpg";
 export const MENTORIA_HREF = "/mentoria";
 export const MENTOR_CHAT_HREF = "/mentoria/conversa";
+export const MENTOR_REPORTS_HREF = "/mentoria/relatorios";
 
 export type MentorFrequencyStatus = "ok" | "attention" | "away";
 
@@ -120,6 +122,159 @@ export interface MentorToday {
   mood: MentorMood | null;
   /** Spaced reviews due today (due date ≤ today). */
   reviewsDueToday: number;
+  /** Latest weekly and monthly reports, for the "Relatórios" section. */
+  reports: MentorReportsBlock;
+}
+
+/* ─── Relatórios (`GET /mentor/reports`, `/mentor/reports/{id}`, `/pdf`) ─── */
+
+export type MentorReportKind = "weekly" | "monthly";
+
+/** The list's tabs; the URL keeps them in Portuguese (`?tipo=semanal`). */
+export const MENTOR_REPORT_KINDS: readonly { value: MentorReportKind; label: string; slug: string }[] = [
+  { value: "weekly", label: "Semanal", slug: "semanal" },
+  { value: "monthly", label: "Mensal", slug: "mensal" },
+];
+
+/** `?tipo=` of the list; anything else opens the weekly tab. */
+export function parseMentorReportKind(slug: string | undefined): MentorReportKind {
+  return MENTOR_REPORT_KINDS.find((kind) => kind.slug === slug)?.value ?? "weekly";
+}
+
+export function mentorReportsHref(kind: MentorReportKind = "weekly"): string {
+  return kind === "weekly" ? MENTOR_REPORTS_HREF : `${MENTOR_REPORTS_HREF}?tipo=mensal`;
+}
+
+export function mentorReportHref(id: number): string {
+  return `${MENTOR_REPORTS_HREF}/${id}`;
+}
+
+/** One closed week (Monday to Sunday) or calendar month, frozen when generated. */
+export interface MentorReportSummary {
+  id: number;
+  kind: MentorReportKind;
+  /** Brasília calendar days, as local dates. */
+  periodStart: Date;
+  periodEnd: Date;
+  /** Ready-made: "Semana de 7 a 13 de dezembro" / "Novembro de 2026". */
+  title: string;
+  answered: number;
+  accuracy: number;
+  /** Null when the previous period of the same kind had no answers. */
+  answeredDelta: number | null;
+  accuracyDeltaPoints: number | null;
+  /** The detail was already opened (the "novo" badge is its absence). */
+  seen: boolean;
+}
+
+export interface MentorReportsBlock {
+  latestWeekly: MentorReportSummary | null;
+  latestMonthly: MentorReportSummary | null;
+  /** Some report was never opened. */
+  unseen: boolean;
+}
+
+/**
+ * `ready`: the opinion is there. `no_quota`: the monthly AI quota ran out.
+ * `failed`: the provider failed. Both of the latter come with no opinion, and
+ * opening the report again retries.
+ */
+export type MentorOpinionStatus = "ready" | "no_quota" | "failed";
+
+export interface MentorReportTotals {
+  answered: number;
+  correct: number;
+  accuracy: number;
+  studySeconds: number;
+  studiedDays: number;
+  bestStreak: number;
+}
+
+export interface MentorReportPrevious extends MentorReportTotals {
+  periodStart: Date | null;
+  periodEnd: Date | null;
+}
+
+/** Versus the previous period; every field is null when there is nothing to compare. */
+export interface MentorReportDeltas {
+  answered: number | null;
+  accuracyPoints: number | null;
+  studySeconds: number | null;
+  studiedDays: number | null;
+}
+
+/** Base goal of the plan (no historical replanning); weekly or monthly fields only on that kind. */
+export interface MentorReportGoals {
+  dailyTarget: number;
+  daysGoalMet: number;
+  weeklyTarget: number | null;
+  weeklyMet: boolean | null;
+  monthlyTarget: number | null;
+  monthlyMet: boolean | null;
+  /** Answered ÷ target; may pass 100. */
+  monthlyPercent: number | null;
+}
+
+/** One matéria (subcategory, the same grouping as Análise). */
+export interface MentorReportSubject {
+  discipline: string;
+  subcategory: string;
+  answered: number;
+  correct: number;
+  accuracy: number;
+  /** Null when the matéria had no answers in the previous period. */
+  previousAccuracy: number | null;
+  accuracyDeltaPoints: number | null;
+}
+
+/** One assunto: lowest accuracy (difficulties) or biggest gain (evolution). */
+export interface MentorReportTopic {
+  discipline: string;
+  subcategory: string;
+  tema: string | null;
+  answered: number;
+  accuracy: number;
+  /** Difficulties only. */
+  correct: number | null;
+  /** Evolution only. */
+  previousAccuracy: number | null;
+  gainPoints: number | null;
+}
+
+export interface MentorReportData {
+  /** 7, or the days of the month. */
+  periodDays: number;
+  totals: MentorReportTotals;
+  previous: MentorReportPrevious | null;
+  deltas: MentorReportDeltas;
+  goals: MentorReportGoals;
+  /** By volume, biggest first. */
+  subjects: MentorReportSubject[];
+  difficulties: MentorReportTopic[];
+  evolution: MentorReportTopic[];
+  /** `done`: due spaced reviews answered; `mastered`/`completed`: left the notebook/review cycle. */
+  reviews: { done: number; mastered: number; completed: number };
+  checkins: Record<MentorMood, number> & { total: number };
+}
+
+export interface MentorReport extends MentorReportSummary {
+  opinion: string | null;
+  opinionStatus: MentorOpinionStatus;
+  /** "cognix-relatorio-semana-2026-12-07.pdf"; the download's fallback name. */
+  pdfFilename: string;
+  data: MentorReportData;
+}
+
+/** "+4", "−3" or "0", with a real minus sign. */
+export function mentorSignedLabel(value: number): string {
+  return value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0";
+}
+
+/** "71 questões · 68% de acerto · +4 p.p.": the summary line of list rows and the Mentoria section. */
+export function mentorReportSummaryLine(report: MentorReportSummary): string {
+  const parts = [`${report.answered} ${report.answered === 1 ? "questão" : "questões"}`, `${report.accuracy}% de acerto`];
+  if (report.accuracyDeltaPoints !== null) parts.push(`${mentorSignedLabel(report.accuracyDeltaPoints)} p.p.`);
+  return parts.join(" · ");
 }
 
 /** "Física — Cinemática", or the subject alone; never the discipline (it is the exam or area). */

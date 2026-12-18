@@ -195,6 +195,9 @@ export function ButtonLink({
  */
 export const tapAreaClass = "relative after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']";
 
+/** TextAction's look for links ("Ver todos" in a SectionTitle). */
+export const textLinkClass = `text-[15px] font-semibold text-foreground underline-offset-4 hover:underline ${tapAreaClass}`;
+
 /** Underlined ink text action ("Criar conta", "Ver todos"). */
 export function TextAction({
   children,
@@ -280,6 +283,53 @@ export function ChoiceChips<T extends string | number>({
             )}
           >
             {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Underlined text tabs (the app's Análise tab bar). Each tab is `${idPrefix}-tab-${value}`
+ * and controls `${idPrefix}-panel`, so the panel can point back with `aria-labelledby`.
+ */
+export function UnderlineTabs<T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  idPrefix,
+}: {
+  options: readonly { value: T; label: ReactNode }[];
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel: string;
+  idPrefix: string;
+}) {
+  return (
+    <div role="tablist" aria-label={ariaLabel} className="flex gap-7 border-b border-surface-high">
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            id={`${idPrefix}-tab-${option.value}`}
+            aria-selected={selected}
+            aria-controls={`${idPrefix}-panel`}
+            onClick={() => onChange(option.value)}
+            className="relative pb-3 text-[15px] transition-colors hover:text-foreground"
+          >
+            <span className={selected ? "font-semibold text-foreground" : "font-medium text-muted"}>{option.label}</span>
+            <span
+              aria-hidden
+              className={cx(
+                "absolute inset-x-0 bottom-0 h-0.5 transition-colors duration-200",
+                selected ? "bg-foreground" : "bg-transparent",
+              )}
+            />
           </button>
         );
       })}

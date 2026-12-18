@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useMentorToday } from "@/src/modules/mentor/controller/use-mentor-today";
 import {
@@ -9,6 +10,7 @@ import {
   MENTOR_NAME,
   MENTOR_PLAN_REVIEWS,
   MENTOR_PORTRAIT,
+  mentorReportsHref,
   mentorSubjectLabel,
   mentorUpdatedLabel,
   type MentorAchievement,
@@ -18,8 +20,10 @@ import {
   type MentorGoal,
   type MentorMood,
   type MentorPlanItem,
+  type MentorReportsBlock,
   type MentorToday,
 } from "@/src/modules/mentor/model/mentor-types";
+import { MentorReportRow } from "@/src/modules/mentor/view/components/mentor-report-row";
 import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
 import { examCountdownLabel, parseStudyExam } from "@/src/modules/exam/model/exam-types";
 import { dueReviewsSessionHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
@@ -37,6 +41,7 @@ import {
   Stat,
   StatRow,
   TextAction,
+  textLinkClass,
 } from "@/src/shared/view/components/cognix-ui";
 
 const WEEKDAY_LETTERS = ["D", "S", "T", "Q", "Q", "S", "S"];
@@ -52,7 +57,8 @@ interface CheckinControl {
 /**
  * Mentoria (the app's `mentoria` route): the Mestre Pirangi's message of the
  * day, the check-in, today's goals and plan, due reviews, frequency,
- * attention points, achievements and the chat entry, all from `GET /mentor/today`.
+ * attention points, the latest reports, achievements and the chat entry, all
+ * from `GET /mentor/today`.
  */
 export function MentorScreen() {
   const mentor = useMentorToday();
@@ -106,6 +112,7 @@ function MentorSections({ data, checkin }: { data: MentorToday; checkin: Checkin
         </div>
         <div className="min-w-0">
           <AttentionSection items={data.attention} />
+          <ReportsSection reports={data.reports} />
           {data.achievements.length > 0 && <AchievementsSection items={data.achievements} />}
           <ChatSection name={data.mentorName} />
         </div>
@@ -399,6 +406,37 @@ function AchievementsSection({ items }: { items: MentorAchievement[] }) {
   );
 }
 
+/* ─── 6b. Relatórios: the latest closed week and month ─── */
+
+function ReportsSection({ reports }: { reports: MentorReportsBlock }) {
+  const latest = [reports.latestWeekly, reports.latestMonthly].filter((report) => report !== null);
+  return (
+    <Section>
+      <SectionTitle
+        title="Relatórios"
+        action={
+          latest.length > 0 && (
+            <Link href={mentorReportsHref()} className={textLinkClass}>
+              Ver todos
+            </Link>
+          )
+        }
+      />
+      {latest.length === 0 ? (
+        <p className="text-[15px] leading-[1.4] text-muted">
+          Toda segunda sai o relatório da semana que passou, e todo dia 1º o do mês. Basta responder questões no período.
+        </p>
+      ) : (
+        <div>
+          {latest.map((report) => (
+            <MentorReportRow key={report.id} report={report} />
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
+
 /* ─── 8. Conversar com o Mestre Pirangi ─── */
 
 function ChatSection({ name }: { name: string }) {
@@ -470,5 +508,32 @@ const LOCKED_SAMPLE: MentorToday = (() => {
     exam: null,
     mood: null,
     reviewsDueToday: 5,
+    reports: {
+      latestWeekly: {
+        id: 1,
+        kind: "weekly",
+        periodStart: today,
+        periodEnd: today,
+        title: "Semana de 8 a 14 de dezembro",
+        answered: 71,
+        accuracy: 68,
+        answeredDelta: 12,
+        accuracyDeltaPoints: 4,
+        seen: false,
+      },
+      latestMonthly: {
+        id: 2,
+        kind: "monthly",
+        periodStart: today,
+        periodEnd: today,
+        title: "Novembro de 2026",
+        answered: 284,
+        accuracy: 64,
+        answeredDelta: null,
+        accuracyDeltaPoints: null,
+        seen: true,
+      },
+      unseen: true,
+    },
   };
 })();

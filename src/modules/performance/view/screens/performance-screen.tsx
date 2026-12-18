@@ -30,7 +30,7 @@ import {
   LearningEvolutionCard,
   OverallAccuracyCard,
 } from "@/src/modules/performance/view/components/performance-summary";
-import { LoadingBlock, MessageBox, TextAction } from "@/src/shared/view/components/cognix-ui";
+import { LoadingBlock, MessageBox, TextAction, UnderlineTabs } from "@/src/shared/view/components/cognix-ui";
 import { LockedPreview } from "@/src/shared/view/components/locked-preview";
 
 const TABS: readonly { value: PerformanceTab; label: string }[] = [
@@ -182,38 +182,6 @@ function PeriodDropdown({
   );
 }
 
-/** Resumo / Matérias / Hábitos as underlined text tabs. */
-function SectionTabs({ selected, onChange }: { selected: PerformanceTab; onChange: (tab: PerformanceTab) => void }) {
-  return (
-    <div role="tablist" aria-label="Seções da análise" className="flex gap-7 border-b border-surface-high">
-      {TABS.map((tab) => {
-        const isSelected = tab.value === selected;
-        return (
-          <button
-            key={tab.value}
-            type="button"
-            role="tab"
-            id={`analise-tab-${tab.value}`}
-            aria-selected={isSelected}
-            aria-controls="analise-panel"
-            onClick={() => onChange(tab.value)}
-            className="relative pb-3 text-[15px] transition-colors hover:text-foreground"
-          >
-            <span className={isSelected ? "font-semibold text-foreground" : "font-medium text-muted"}>{tab.label}</span>
-            <span
-              aria-hidden
-              className={cx(
-                "absolute inset-x-0 bottom-0 h-0.5 transition-colors duration-200",
-                isSelected ? "bg-foreground" : "bg-transparent",
-              )}
-            />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Tab bar plus the sections of the selected tab, separated by grey bands. */
 function PerformanceSections({
   data,
@@ -262,7 +230,7 @@ function PerformanceSections({
   return (
     <div>
       <div className="mt-4">
-        <SectionTabs selected={tab} onChange={onTabChange} />
+        <UnderlineTabs options={TABS} value={tab} onChange={onTabChange} ariaLabel="Seções da análise" idPrefix="analise" />
       </div>
       <div
         key={tab}

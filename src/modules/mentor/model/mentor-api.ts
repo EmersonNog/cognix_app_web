@@ -10,6 +10,13 @@ import {
   type MentorFrequencyStatus,
   type MentorMood,
   type MentorPlanItem,
+  type MentorReport,
+  type MentorReportKind,
+  type MentorReportPrevious,
+  type MentorReportsBlock,
+  type MentorReportSummary,
+  type MentorReportTopic,
+  type MentorReportTotals,
   type MentorToday,
 } from "@/src/modules/mentor/model/mentor-types";
 
@@ -30,6 +37,33 @@ export function sendMentorChatMessage(messages: AiChatMessage[]): Promise<AiChat
     messages.map((message) => ({ ...message, attachments: [] })),
     `Não foi possível conversar com o ${MENTOR_NAME}`,
   );
+}
+
+/** `GET /mentor/reports?kind=`: most recent first (up to 12); the API makes the last closed period first. */
+export async function fetchMentorReports(kind: MentorReportKind): Promise<MentorReportSummary[]> {
+  const payload = record(await api.get<unknown>(`/mentor/reports?kind=${kind}`));
+  return records(payload.items).flatMap(parseReportSummary);
+}
+
+/**
+ * `GET /mentor/reports/{id}`: the whole report. The first open writes the
+ * mentor's opinion (quota permitting), so it may take a few seconds; asking
+ * again after `no_quota`/`failed` is the retry. 404 for missing or someone else's.
+ */
+export async function fetchMentorReport(id: number): Promise<MentorReport> {
+  const report = parseReport(await api.get<unknown>(`/mentor/reports/${id}`));
+  if (!report) throw new Error("Invalid mentor report");
+  return report;
+}
+
+/** `GET /mentor/reports/{id}/pdf`: the bytes and the server's file name (the report's as fallback). */
+export async function fetchMentorReportPdf(report: MentorReport): Promise<{ blob: Blob; filename: string }> {
+  const response = await api.getForResponse(`/mentor/reports/${report.id}/pdf`);
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1]?.trim() || report.pdfFilename;
+  const blob = await response.blob();
+  if (blob.size === 0) throw new Error("Empty mentor report PDF");
+  return { blob, filename };
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -162,10 +196,149 @@ export function parseMentorToday(payload: unknown): MentorToday {
       : null,
     mood: parseMood(record(root.checkin).mood),
     reviewsDueToday: int(record(root.reviews).due_today),
+    reports: parseReportsBlock(root.reports),
   };
 }
 
 function parseMood(raw: unknown): MentorMood | null {
   const value = text(raw).toLowerCase();
   return value === "cansado" || value === "normal" || value === "animado" ? value : null;
+}
+
+function parseReportsBlock(raw: unknown): MentorReportsBlock {
+  const block = record(raw);
+  return {
+    latestWeekly: parseReportSummary(record(block.latest_weekly))[0] ?? null,
+    latestMonthly: parseReportSummary(record(block.latest_monthly))[0] ?? null,
+    unseen: block.unseen === true,
+  };
+}
+
+function parseReportKind(raw: unknown): MentorReportKind | null {
+  const value = text(raw).toLowerCase();
+  return value === "weekly" || value === "monthly" ? value : null;
+}
+
+/** Empty when the id, kind or period is missing: a row without them cannot open anything. */
+function parseReportSummary(item: JsonRecord): MentorReportSummary[] {
+  const id = optionalInt(item.id);
+  const kind = parseReportKind(item.kind);
+  const start = parseDay(item.period_start);
+  const end = parseDay(item.period_end);
+  if (id === null || id <= 0 || !kind || !start || !end) return [];
+  const summary = record(item.summary);
+  return [
+    {
+      id,
+      kind,
+      periodStart: start.date,
+      periodEnd: end.date,
+      title: text(item.title),
+      answered: int(summary.answered),
+      accuracy: int(summary.accuracy),
+      answeredDelta: optionalInt(summary.answered_delta),
+      accuracyDeltaPoints: optionalInt(summary.accuracy_delta_points),
+      seen: item.seen === true,
+    },
+  ];
+}
+
+function parseTotals(item: JsonRecord): MentorReportTotals {
+  return {
+    answered: int(item.answered),
+    correct: int(item.correct),
+    accuracy: int(item.accuracy),
+    studySeconds: int(item.study_seconds),
+    studiedDays: int(item.studied_days),
+    bestStreak: int(item.best_streak),
+  };
+}
+
+function parsePrevious(raw: unknown): MentorReportPrevious | null {
+  if (!isJsonObject(raw)) return null;
+  return {
+    ...parseTotals(raw),
+    periodStart: parseDay(raw.period_start)?.date ?? null,
+    periodEnd: parseDay(raw.period_end)?.date ?? null,
+  };
+}
+
+function parseTopic(item: JsonRecord): MentorReportTopic[] {
+  const subcategory = text(item.subcategory);
+  if (!subcategory) return [];
+  return [
+    {
+      discipline: text(item.discipline),
+      subcategory,
+      tema: text(item.tema) || null,
+      answered: int(item.answered),
+      accuracy: int(item.accuracy),
+      correct: optionalInt(item.correct),
+      previousAccuracy: optionalInt(item.previous_accuracy),
+      gainPoints: optionalInt(item.gain_points),
+    },
+  ];
+}
+
+function parseReport(payload: unknown): MentorReport | null {
+  const root = record(payload);
+  const summary = parseReportSummary(root)[0];
+  if (!summary) return null;
+  const data = record(root.data);
+  const deltas = record(data.deltas);
+  const goals = record(data.goals);
+  const reviews = record(data.reviews);
+  const checkins = record(data.checkins);
+  const opinion = text(root.opinion) || null;
+  return {
+    ...summary,
+    opinion,
+    // The text decides: a "ready" without it cannot be shown, so it is a failure to retry.
+    opinionStatus: opinion ? "ready" : text(root.opinion_status) === "no_quota" ? "no_quota" : "failed",
+    pdfFilename: text(root.pdf_filename) || `cognix-relatorio-${summary.id}.pdf`,
+    data: {
+      periodDays: int(data.period_days),
+      totals: parseTotals(record(data.totals)),
+      previous: parsePrevious(data.previous),
+      deltas: {
+        answered: optionalInt(deltas.answered),
+        accuracyPoints: optionalInt(deltas.accuracy_points),
+        studySeconds: optionalInt(deltas.study_seconds),
+        studiedDays: optionalInt(deltas.studied_days),
+      },
+      goals: {
+        dailyTarget: int(goals.daily_target),
+        daysGoalMet: int(goals.days_goal_met),
+        weeklyTarget: optionalInt(goals.weekly_target),
+        weeklyMet: typeof goals.weekly_met === "boolean" ? goals.weekly_met : null,
+        monthlyTarget: optionalInt(goals.monthly_target),
+        monthlyMet: typeof goals.monthly_met === "boolean" ? goals.monthly_met : null,
+        monthlyPercent: optionalInt(goals.monthly_percent),
+      },
+      subjects: records(data.subjects).flatMap((item) => {
+        const subcategory = text(item.subcategory);
+        if (!subcategory) return [];
+        return [
+          {
+            discipline: text(item.discipline),
+            subcategory,
+            answered: int(item.answered),
+            correct: int(item.correct),
+            accuracy: int(item.accuracy),
+            previousAccuracy: optionalInt(item.previous_accuracy),
+            accuracyDeltaPoints: optionalInt(item.accuracy_delta_points),
+          },
+        ];
+      }),
+      difficulties: records(data.difficulties).flatMap(parseTopic).slice(0, 3),
+      evolution: records(data.evolution).flatMap(parseTopic).slice(0, 3),
+      reviews: { done: int(reviews.done), mastered: int(reviews.mastered), completed: int(reviews.completed) },
+      checkins: {
+        total: int(checkins.total),
+        cansado: int(checkins.cansado),
+        normal: int(checkins.normal),
+        animado: int(checkins.animado),
+      },
+    },
+  };
 }

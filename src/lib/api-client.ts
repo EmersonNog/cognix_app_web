@@ -69,6 +69,8 @@ export const api = {
   put: <T>(path: string, body: unknown = {}) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  /** GET answered with bytes (PDF): the raw response, to read the body and headers. */
+  getForResponse: (path: string) => send(path),
   /** POST answered with bytes (audio): the raw response, to read the body and headers. */
   postForResponse: (path: string, body: unknown, init: RequestInit = {}) =>
     send(path, { ...init, method: "POST", body: JSON.stringify(body) }),
