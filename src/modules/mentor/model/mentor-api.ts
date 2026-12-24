@@ -506,6 +506,36 @@ export function parseMentorBehavior(payload: unknown): MentorBehavior {
       total: int(signal.total),
       exams: int(signal.exams),
     })),
+    levels: parseOptionalSignal(signals.levels, (signal, base) => ({
+      ...base,
+      items: records(signal.items).flatMap((item) => {
+        const discipline = text(item.discipline);
+        const levelLabel = text(item.level_label);
+        if (!discipline || !levelLabel) return [];
+        const subcategory = text(item.subcategory) || null;
+        return [
+          {
+            discipline,
+            subcategory,
+            label: text(item.label) || subcategory || discipline,
+            levelLabel,
+            answered: int(item.answered),
+          },
+        ];
+      }),
+    })),
+    explanations: parseOptionalSignal(signals.explanations, (signal, base) => ({
+      ...base,
+      preferred: text(signal.preferred) || null,
+      items: records(signal.items)
+        .map((item) => ({
+          format: text(item.format),
+          label: text(item.label),
+          helpful: int(item.helpful),
+          total: int(item.total),
+        }))
+        .filter((item) => item.label !== "" && item.total > 0),
+    })),
   };
 }
 
@@ -614,6 +644,7 @@ function parseReport(payload: unknown): MentorReport | null {
         accuracyPoints: optionalInt(deltas.accuracy_points),
         studySeconds: optionalInt(deltas.study_seconds),
         studiedDays: optionalInt(deltas.studied_days),
+        difficultyNote: text(deltas.difficulty_note) || null,
       },
       goals: {
         dailyTarget: int(goals.daily_target),

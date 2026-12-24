@@ -91,5 +91,6 @@ export function buildTrainingSessionSnapshot(
     currentCorrectOptionIndex: currentCorrect >= 0 ? currentCorrect : null,
     lastAnswerWasCorrect: inFeedback ? (state.isCorrect[current.id] ?? null) : null,
     questions: state.questions,
+    ...(state.levelText ? { levelText: state.levelText } : {}),
   };
 }

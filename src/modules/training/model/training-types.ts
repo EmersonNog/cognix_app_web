@@ -127,6 +127,8 @@ export interface QuestionRound {
   size: number;
   remaining: number;
   total: number;
+  /** "Rodada no seu nível: 3 fáceis, 5 médias e 2 difíceis."; null when the round was not fitted to the student. */
+  levelText: string | null;
 }
 
 /** Tag on a subject cover: "Em andamento" / "Concluída", or none. */
@@ -173,6 +175,8 @@ export interface InProgressSessionSnapshot extends TrainingSessionSnapshotBase {
   lastAnswerWasCorrect: boolean | null;
   /** Local copy only; the server copy keeps the ids and they are fetched again. */
   questions?: QuestionItem[];
+  /** The round's level line (`level.text`); omitted when it has none. */
+  levelText?: string;
 }
 
 export interface CompletedSessionResult {

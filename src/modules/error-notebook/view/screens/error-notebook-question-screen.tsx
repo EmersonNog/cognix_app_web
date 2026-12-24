@@ -8,6 +8,8 @@ import {
   wrongAtLabel,
   type ErrorNotebookView,
 } from "@/src/modules/error-notebook/model/error-notebook-types";
+import { useQuestionExplanations } from "@/src/modules/question-explanation/controller/use-question-explanations";
+import { QuestionExplanationBlock } from "@/src/modules/question-explanation/view/components/question-explanation";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
 import { QuestionContent } from "@/src/modules/training/view/components/training-session-content";
 import { HintToggle } from "@/src/modules/training/view/components/training-session-hint-toggle";
@@ -17,10 +19,12 @@ import { LockedContent } from "@/src/shared/view/components/locked-content";
 /**
  * One question of the Caderno de erros: the statement, the student's wrong
  * letter and the correct one on the same cartão-resposta as the session's
- * feedback, the hint when there is one, and "Já aprendi" (with undo).
+ * feedback, the hint when there is one, "Entender a questão" and "Já aprendi"
+ * (with undo).
  */
 export function ErrorNotebookQuestionScreen({ questionId, view }: { questionId: number; view: ErrorNotebookView }) {
   const entry = useErrorNotebookQuestion(questionId);
+  const explanations = useQuestionExplanations();
   const listHref = errorNotebookHref(view);
 
   if (entry.loading) {
@@ -114,6 +118,14 @@ export function ErrorNotebookQuestionScreen({ questionId, view }: { questionId: 
           <HintToggle tip={tip} />
         </div>
       )}
+      <div className="mt-4">
+        <QuestionExplanationBlock
+          explanations={explanations}
+          questionId={questionId}
+          selectedLetter={selectedLetter || null}
+          correctLetter={correctLetter || null}
+        />
+      </div>
 
       <div className="mt-8 border-t border-border pt-6">
         {entry.mastered ? (

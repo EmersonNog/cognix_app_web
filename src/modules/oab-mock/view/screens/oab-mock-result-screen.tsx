@@ -14,6 +14,11 @@ import {
   type OabMockReviewItem,
 } from "@/src/modules/oab-mock/model/oab-mock-types";
 import { OabForecastCard } from "@/src/modules/oab-mock/view/components/oab-forecast-card";
+import {
+  useQuestionExplanations,
+  type QuestionExplanations,
+} from "@/src/modules/question-explanation/controller/use-question-explanations";
+import { QuestionExplanationBlock } from "@/src/modules/question-explanation/view/components/question-explanation";
 import { AnswerBubble } from "@/src/modules/training/view/components/training-session-answer-bubble";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
 import { QuestionContent } from "@/src/modules/training/view/components/training-session-content";
@@ -40,7 +45,7 @@ type ReviewFilter = "all" | "wrong" | "blank" | "correct";
  * the difficulties has none), the previous one, time, accuracy per matéria
  * (with the exam's count, or the accuracy before the simulado), the score
  * forecast and the question-by-question review with the marked letter, the
- * correct one and the hint.
+ * correct one, the hint and, for subscribers, "Entender a questão".
  */
 export function OabMockResultScreen({ mockId }: { mockId: number }) {
   const result = useOabMockResult(mockId);
@@ -166,7 +171,8 @@ function ResultBody({ data }: { data: OabMockResult }) {
               ))}
             </ul>
           </Section>
-          <ReviewSection items={data.review} />
+          {/* The forecast only comes with full access, which the explanations need too. */}
+          <ReviewSection items={data.review} canExplain={data.forecast !== null} />
         </div>
 
         <div className="min-w-0">
@@ -222,7 +228,8 @@ function matches(item: OabMockReviewItem, filter: ReviewFilter): boolean {
 }
 
 /** Question by question: one row each (number, matéria, marked × correct); a tap opens the whole question. */
-function ReviewSection({ items }: { items: OabMockReviewItem[] }) {
+function ReviewSection({ items, canExplain }: { items: OabMockReviewItem[]; canExplain: boolean }) {
+  const explanations = useQuestionExplanations();
   const [filter, setFilter] = useState<ReviewFilter>("all");
   const [open, setOpen] = useState<number | null>(null);
   const visible = items.filter((item) => matches(item, filter));
@@ -264,7 +271,7 @@ function ReviewSection({ items }: { items: OabMockReviewItem[] }) {
                 />
                 <Chevron className={`transition-transform ${open === item.number ? "rotate-90" : ""}`} />
               </button>
-              {open === item.number && <ReviewQuestion item={item} />}
+              {open === item.number && <ReviewQuestion item={item} explanations={canExplain ? explanations : null} />}
             </li>
           ))}
         </ul>
@@ -273,7 +280,14 @@ function ReviewSection({ items }: { items: OabMockReviewItem[] }) {
   );
 }
 
-function ReviewQuestion({ item }: { item: OabMockReviewItem }) {
+function ReviewQuestion({
+  item,
+  explanations,
+}: {
+  item: OabMockReviewItem;
+  /** Null without full access: no explanations then. */
+  explanations: QuestionExplanations | null;
+}) {
   const { question, selectedLetter, correctLetter } = item;
   const tip = question.tip?.trim() ?? "";
   return (
@@ -306,6 +320,16 @@ function ReviewQuestion({ item }: { item: OabMockReviewItem }) {
       {tip && (
         <div className="mt-2">
           <HintToggle tip={tip} />
+        </div>
+      )}
+      {explanations && (
+        <div className="mt-4">
+          <QuestionExplanationBlock
+            explanations={explanations}
+            questionId={question.id}
+            selectedLetter={selectedLetter}
+            correctLetter={correctLetter || null}
+          />
         </div>
       )}
     </div>

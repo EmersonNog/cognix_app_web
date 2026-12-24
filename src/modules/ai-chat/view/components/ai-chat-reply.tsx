@@ -1,6 +1,7 @@
 "use client";
 
 import { InlineMarkdown } from "@/src/shared/view/components/inline-markdown";
+import { DisplayFormula, InlineFormula } from "@/src/shared/view/components/math-formula";
 
 const DISPLAY_MATH = /\\\[([\s\S]+?)\\\]|\$\$([\s\S]+?)\$\$/g;
 const INLINE_MATH = /\\\((.+?)\\\)|(?<![\w$\\])\$(?![\s$])([^$\n]+?)(?<![\s\\])\$(?![\w$])/g;
@@ -64,33 +65,18 @@ function renderInline(source: string, keyPrefix: string) {
     typeof part === "string" ? (
       <InlineMarkdown key={`${keyPrefix}-${index}`} text={part} />
     ) : (
-      <span
-        key={`${keyPrefix}-${index}`}
-        className="mx-0.5 inline-block rounded-[4px] bg-surface-container px-1.5 py-0.5 font-mono text-[0.92em] text-foreground"
-        title="Fórmula em LaTeX"
-      >
-        {part.tex}
-      </span>
+      <InlineFormula key={`${keyPrefix}-${index}`} tex={part.tex} />
     ),
   );
 }
 
-/** AI reply text: paragraphs, headings, inline Markdown and math source fallback. */
+/** AI reply text: paragraphs, headings, inline Markdown and LaTeX formulas. */
 export function AiChatReply({ text }: { text: string }) {
   const blocks = parseBlocks(text);
   return (
     <div className="flex flex-col gap-2">
       {blocks.map((block, index) => {
-        if (block.kind === "math") {
-          return (
-            <div
-              key={index}
-              className="overflow-x-auto rounded-[10px] border border-border bg-surface-container px-3 py-2 font-mono text-[14px] text-foreground"
-            >
-              {block.tex}
-            </div>
-          );
-        }
+        if (block.kind === "math") return <DisplayFormula key={index} tex={block.tex} />;
         if (block.kind === "heading") {
           return (
             <p key={index} className="font-semibold text-foreground">
@@ -99,7 +85,8 @@ export function AiChatReply({ text }: { text: string }) {
           );
         }
         return (
-          <p key={index} className="whitespace-pre-wrap">
+          // A formula wider than the text scrolls inside its paragraph, not the page.
+          <p key={index} className="overflow-x-auto overflow-y-hidden whitespace-pre-wrap">
             {renderInline(block.text, `p-${index}`)}
           </p>
         );

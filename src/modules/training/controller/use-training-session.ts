@@ -225,6 +225,7 @@ export function useTrainingSession(discipline: string, subcategory: string, init
     roundSize: state.roundSize,
     temas: state.temas,
     questions: state.questions,
+    levelText: state.levelText,
     currentIndex: state.currentIndex,
     currentQuestion: viewData.currentQuestion,
     currentResult: viewData.currentResult,

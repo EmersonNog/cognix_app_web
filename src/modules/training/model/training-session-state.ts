@@ -55,7 +55,7 @@ export function clockSeconds(clock: SessionClock, now: number): number {
 
 /** Outcome of loading a session (training-session-restore.ts). */
 export type TrainingSessionLoad =
-  | { kind: "fresh"; questions: QuestionItem[] }
+  | { kind: "fresh"; questions: QuestionItem[]; levelText: string | null }
   | ({
       kind: "restored";
       questions: QuestionItem[];
@@ -64,6 +64,8 @@ export type TrainingSessionLoad =
       currentIndex: number;
       elapsedSeconds: number;
       paused: boolean;
+      /** Null when the round has none or was saved by an older version. */
+      levelText: string | null;
       /** Question whose just-sent answer was on screen (app's _feedbackQuestionId). */
       feedbackQuestionId: number | null;
     } & TrainingSessionAnswers)
@@ -77,6 +79,8 @@ export type TrainingSessionLoad =
 export interface TrainingSessionState extends TrainingSessionSetup, TrainingSessionAnswers {
   phase: TrainingSessionPhase;
   questions: QuestionItem[];
+  /** How a round was fitted to the student's level; null for every other session. */
+  levelText: string | null;
   currentIndex: number;
   /**
    * Question whose answer was just sent, feedback still on screen (app's
@@ -113,6 +117,7 @@ export function initialTrainingSessionState(setup: TrainingSessionSetup): Traini
     ...setup,
     phase: "loading",
     questions: [],
+    levelText: null,
     currentIndex: 0,
     pending: {},
     selections: {},
@@ -262,6 +267,7 @@ function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad, now: 
       ...state,
       phase: "active",
       questions: load.questions,
+      levelText: load.levelText,
       currentIndex: 0,
       clock: { baseSeconds: 0, startedAt: now, paused: false },
       revision: 1,
@@ -273,6 +279,7 @@ function applyLoad(state: TrainingSessionState, load: TrainingSessionLoad, now: 
     roundSize: state.mode === "full" ? state.roundSize : load.roundSize,
     temas: state.mode === "full" ? [] : load.temas,
     questions: load.questions,
+    levelText: load.levelText,
     pending: load.pending,
     selections: load.selections,
     isCorrect: load.isCorrect,

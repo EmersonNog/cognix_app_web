@@ -232,6 +232,9 @@ function NumbersSection({ data, kind }: { data: MentorReportData; kind: MentorRe
           <Stat value={totals.bestStreak} label={totals.bestStreak === 1 ? "dia seguido, no máximo" : "dias seguidos, no máximo"} />
         </div>
       </div>
+      {deltas.difficultyNote && (
+        <p className="mt-5 text-[13px] leading-[1.4] text-muted">{deltas.difficultyNote}</p>
+      )}
     </Section>
   );
 }

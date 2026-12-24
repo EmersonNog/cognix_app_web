@@ -353,6 +353,25 @@ export interface MentorBlankSignal extends MentorSignal {
   exams: number;
 }
 
+/** The matérias most practiced lately and the level the rounds follow in each. */
+export interface MentorLevelsSignal extends MentorSignal {
+  items: {
+    discipline: string;
+    /** Null for ENEM and Medicina, studied by area: `discipline` is the area. */
+    subcategory: string | null;
+    label: string;
+    levelLabel: string;
+    answered: number;
+  }[];
+}
+
+/** The student's votes on "Isso ajudou?", by way of explaining. */
+export interface MentorExplanationsSignal extends MentorSignal {
+  /** Key of the format the explanations now start with; null without a clear one. */
+  preferred: string | null;
+  items: { format: string; label: string; helpful: number; total: number }[];
+}
+
 export interface MentorBehavior {
   windowDays: number;
   /** The Mentoria section's line when nothing stands out or answers are missing; empty with highlights. */
@@ -370,6 +389,9 @@ export interface MentorBehavior {
   interruptions: MentorInterruptionsSignal | null;
   /** Null outside the OAB or without a finished simulado, too. */
   blank: MentorBlankSignal | null;
+  /** Null when the API does not send them (older version). */
+  levels: MentorLevelsSignal | null;
+  explanations: MentorExplanationsSignal | null;
 }
 
 /* ─── Relatórios (`GET /mentor/reports`, `/mentor/reports/{id}`, `/pdf`) ─── */
@@ -447,6 +469,8 @@ export interface MentorReportDeltas {
   accuracyPoints: number | null;
   studySeconds: number | null;
   studiedDays: number | null;
+  /** Said when easier or harder questions, not the student, explain the change in accuracy. */
+  difficultyNote: string | null;
 }
 
 /** Base goal of the plan (no historical replanning); weekly or monthly fields only on that kind. */

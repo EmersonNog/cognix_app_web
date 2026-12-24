@@ -98,6 +98,7 @@ export function parseQuestionRound(
     size: nonNegativeInt(payload.size) ?? fallback.size,
     remaining: nonNegativeInt(payload.remaining) ?? 0,
     total: nonNegativeInt(payload.total) ?? 0,
+    levelText: isApiRecord(payload.level) ? (optionalText(payload.level.text) ?? null) : null,
   };
 }
 
@@ -137,6 +138,7 @@ export function parseTrainingSessionSnapshot(raw: unknown): TrainingSessionSnaps
   const questionIds = raw.questionIds
     .map((id: unknown) => nonNegativeInt(id))
     .filter((id: number | undefined): id is number => id !== undefined && id > 0);
+  const levelText = optionalText(raw.levelText);
   const questions: QuestionItem[] | undefined = Array.isArray(raw.questions)
     ? raw.questions.filter(isApiRecord).map((row: ApiRecord) => normalizeQuestion(row, discipline, subcategory))
     : undefined;
@@ -159,6 +161,7 @@ export function parseTrainingSessionSnapshot(raw: unknown): TrainingSessionSnaps
     currentCorrectOptionIndex: nonNegativeInt(raw.currentCorrectOptionIndex) ?? null,
     lastAnswerWasCorrect: typeof raw.lastAnswerWasCorrect === "boolean" ? raw.lastAnswerWasCorrect : null,
     ...(questions && questions.length > 0 ? { questions } : {}),
+    ...(levelText ? { levelText } : {}),
   };
 }
 

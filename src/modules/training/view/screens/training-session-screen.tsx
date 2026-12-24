@@ -10,6 +10,8 @@ import {
 } from "@/src/modules/training/model/training-routes";
 import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
 import { MENTORIA_HREF } from "@/src/modules/mentor/model/mentor-types";
+import { useQuestionExplanations } from "@/src/modules/question-explanation/controller/use-question-explanations";
+import { QuestionExplanationBlock } from "@/src/modules/question-explanation/view/components/question-explanation";
 import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import { TRAIL_CHECKPOINT_SIZE } from "@/src/modules/trail/model/trail-types";
 import { AnswerOption, type AnswerOptionState } from "@/src/modules/training/view/components/training-session-answer-option";
@@ -90,6 +92,7 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
   // Trail sessions return to the trail (app's _close pops back to TrailTab); mixed ones to where they started.
   const mixed = mixedSessionKind(disciplina, subcategoria);
   const detailHref = closeHref(disciplina, subcategoria, trail, notebookArea);
+  const explanations = useQuestionExplanations();
   const [reportOpen, setReportOpen] = useState(false);
   // Question whose report went through: its confirmation shows while it is on screen.
   const [reportedQuestionId, setReportedQuestionId] = useState<number | null>(null);
@@ -142,7 +145,11 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
         isCorrect={session.isCorrect}
         results={session.results}
         detailHref={detailHref}
-        onRestart={() => void session.restart()}
+        levelText={session.levelText}
+        onRestart={() => {
+          explanations.reset();
+          void session.restart();
+        }}
         trail={session.trail}
         checkpointReport={
           // The app only reports a full 10-question checkpoint; anything else reads as "not saved".
@@ -208,6 +215,10 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
           </div>
         )}
 
+        {session.levelText && session.currentIndex === 0 && (
+          <p className="mb-3 text-[13px] leading-[1.4] text-muted">{session.levelText}</p>
+        )}
+
         {/* Like the app (TrainingSessionQuestionCard): one muted line, the discipline only; a mixed round names each question's matéria. */}
         <p className="mb-2 truncate text-[13px] text-muted">
           {mixed ? [q.discipline, q.subcategory].filter(Boolean).join(" · ") : disciplina}
@@ -249,6 +260,18 @@ export function TrainingSessionScreen({ disciplina, subcategoria, mode, roundSiz
         {tip && (
           <div className="mt-2">
             <HintToggle key={q.id} tip={tip} onOpened={session.markHintOpened} />
+          </div>
+        )}
+
+        {inFeedback && result && (
+          <div className="mt-4">
+            <QuestionExplanationBlock
+              key={q.id}
+              explanations={explanations}
+              questionId={q.id}
+              selectedLetter={result.selected_letter}
+              correctLetter={result.correct_letter ?? null}
+            />
           </div>
         )}
 

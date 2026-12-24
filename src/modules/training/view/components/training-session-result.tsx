@@ -93,6 +93,7 @@ export function SessionResult({
   questions,
   isCorrect,
   results,
+  levelText,
   detailHref,
   onRestart,
   trail,
@@ -108,6 +109,8 @@ export function SessionResult({
   questions: QuestionItem[];
   isCorrect: Record<number, boolean | null>;
   results: Record<number, AttemptResult>;
+  /** How the round was fitted to the student's level; null when it was not or is unknown. */
+  levelText: string | null;
   detailHref: string;
   onRestart: () => void;
   /** Trail sessions go back to the trail instead of offering subject rounds. */
@@ -137,6 +140,7 @@ export function SessionResult({
             {result.correctAnswers} de {result.totalQuestions}
           </p>
           <p className="mt-3 text-[17px] leading-[1.4] text-muted">{title}</p>
+          {levelText && <p className="mt-1 text-[14px] leading-[1.4] text-muted">{levelText}</p>}
         </div>
 
         {outcomes.length > 0 && outcomes.length <= INLINE_GABARITO_LIMIT && (

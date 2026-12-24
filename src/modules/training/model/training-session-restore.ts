@@ -17,6 +17,7 @@ import type {
   CompletedSessionSnapshot,
   InProgressSessionSnapshot,
   QuestionItem,
+  QuestionRound,
 } from "@/src/modules/training/model/training-types";
 
 /**
@@ -39,7 +40,7 @@ export async function loadTrainingSession(
       if (restored) return restored;
     }
   }
-  return { kind: "fresh", questions: await loadFreshQuestions(discipline, subcategory, setup) };
+  return { kind: "fresh", ...(await loadFreshQuestions(discipline, subcategory, setup)) };
 }
 
 /** App's training_session_question_loader.dart: a round is the whole session; full is every question, shuffled. */
@@ -47,29 +48,34 @@ async function loadFreshQuestions(
   discipline: string,
   subcategory: string,
   setup: TrainingSessionSetup,
-): Promise<QuestionItem[]> {
-  if (setup.trail) return (await fetchTrailRound(setup.trail, setup.roundSize, discipline, subcategory)).items;
+): Promise<{ questions: QuestionItem[]; levelText: string | null }> {
+  if (setup.mode === "full" && !setup.trail && mixedSessionKind(discipline, subcategory) === null) {
+    return { questions: shuffle(await fetchAllQuestions(discipline, subcategory)), levelText: null };
+  }
+  const { items, levelText } = await fetchRound(discipline, subcategory, setup);
+  return { questions: items, levelText };
+}
+
+function fetchRound(discipline: string, subcategory: string, setup: TrainingSessionSetup): Promise<QuestionRound> {
+  if (setup.trail) return fetchTrailRound(setup.trail, setup.roundSize, discipline, subcategory);
   switch (mixedSessionKind(discipline, subcategory)) {
     case "random":
-      return (await fetchRandomRound(setup.roundSize, discipline, subcategory)).items;
+      return fetchRandomRound(setup.roundSize, discipline, subcategory);
     case "reviews":
-      return (await fetchDueReviewsRound(setup.roundSize, discipline, subcategory)).items;
+      return fetchDueReviewsRound(setup.roundSize, discipline, subcategory);
     case "notebook": {
       const filter = notebookSessionFilter(subcategory, setup.notebookArea);
-      return (await fetchNotebookRound(filter, setup.roundSize, discipline, subcategory)).items;
+      return fetchNotebookRound(filter, setup.roundSize, discipline, subcategory);
     }
     case null:
-      break;
+      return fetchQuestionRound(
+        discipline,
+        subcategory,
+        setup.roundSize,
+        setup.mode === "review" ? "review" : "new",
+        setup.temas,
+      );
   }
-  if (setup.mode === "full") return shuffle(await fetchAllQuestions(discipline, subcategory));
-  const round = await fetchQuestionRound(
-    discipline,
-    subcategory,
-    setup.roundSize,
-    setup.mode === "review" ? "review" : "new",
-    setup.temas,
-  );
-  return round.items;
 }
 
 function completedLoad(saved: CompletedSessionSnapshot): TrainingSessionLoad {
@@ -136,6 +142,7 @@ async function restoreInProgress(
     currentIndex: saved.currentIndex,
     elapsedSeconds: saved.elapsedSeconds,
     paused: saved.paused,
+    levelText: saved.levelText ?? null,
     feedbackQuestionId: saved.showingAnswerFeedback ? saved.feedbackQuestionId : null,
     pending,
     selections,

@@ -8,7 +8,9 @@ import {
   type MentorAttemptsSignal,
   type MentorBehavior,
   type MentorBlankSignal,
+  type MentorExplanationsSignal,
   type MentorInterruptionsSignal,
+  type MentorLevelsSignal,
   type MentorPendingSignal,
   type MentorSignal,
 } from "@/src/modules/mentor/model/mentor-types";
@@ -73,8 +75,15 @@ export function MentorBehaviorScreen() {
 
 function Signals({ data }: { data: MentorBehavior }) {
   const { bestTime, longSessions, errorTypes, autonomy, pendingSessions, avoided, attempts, interruptions, blank } = data;
+  const { levels, explanations } = data;
+  const windows = [
+    `Considera as suas respostas dos últimos ${data.windowDays} dias`,
+    levels && "o nível por matéria olha os últimos 90 dias",
+    blank && "as questões em branco vêm dos seus simulados terminados mais recentes",
+  ];
   return (
     <div>
+      {levels && <LevelsSection signal={levels} />}
       <SignalSection signal={bestTime}>
         <Bars
           rows={bestTime.periods.map((period) => ({
@@ -119,6 +128,7 @@ function Signals({ data }: { data: MentorBehavior }) {
           }))}
         />
       </SignalSection>
+      {explanations && <ExplanationsSection signal={explanations} />}
       <PendingSection signal={pendingSessions} />
       {/* Few answers do not mean a matéria was left aside, so the block waits for enough of them. */}
       {avoided.ready && (
@@ -129,10 +139,7 @@ function Signals({ data }: { data: MentorBehavior }) {
       {attempts && <AttemptsSection signal={attempts} />}
       {interruptions && <InterruptionsSection signal={interruptions} />}
       {blank && <BlankSection signal={blank} />}
-      <p className="mt-2 text-[13px] leading-[1.4] text-muted">
-        Considera as suas respostas dos últimos {data.windowDays} dias
-        {blank ? "; as questões em branco vêm dos seus simulados terminados mais recentes." : "."}
-      </p>
+      <p className="mt-2 text-[13px] leading-[1.4] text-muted">{windows.filter(Boolean).join("; ")}.</p>
     </div>
   );
 }
@@ -145,6 +152,39 @@ function SignalSection({ signal, children }: { signal: MentorSignal; children: R
       <SignalText signal={signal} />
       {signal.ready && children}
     </Section>
+  );
+}
+
+function LevelsSection({ signal }: { signal: MentorLevelsSignal }) {
+  return (
+    <SignalSection signal={signal}>
+      <PracticeRows
+        items={signal.items.map((item) => ({
+          discipline: item.discipline,
+          subcategory: item.subcategory,
+          label: item.label,
+          detail: `${item.levelLabel} · ${questionsLabel(item.answered)}`,
+        }))}
+      />
+    </SignalSection>
+  );
+}
+
+function ExplanationsSection({ signal }: { signal: MentorExplanationsSignal }) {
+  return (
+    <SignalSection signal={signal}>
+      {signal.items.length > 0 && (
+        <Bars
+          rows={signal.items.map((item) => ({
+            key: item.format,
+            label: item.label,
+            note: `ajudou em ${item.helpful} de ${item.total}`,
+            percent: Math.round((item.helpful / item.total) * 100),
+            strong: item.format === signal.preferred,
+          }))}
+        />
+      )}
+    </SignalSection>
   );
 }
 
