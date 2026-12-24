@@ -68,7 +68,7 @@ export function useOabMockHome() {
     abandonFailed,
     reload,
     closePaywall: () => setPaywall(false),
-    /** `examLabel` picks the past exam; null for the mixed one. Key of the button is `kind:label`. */
+    /** `examLabel` picks the past exam; null for the others. Key of the button is `kind:label`. */
     async start(kind: OabMockKind, examLabel: string | null) {
       if (starting) return;
       setStarting(`${kind}:${examLabel ?? ""}`);
@@ -79,7 +79,7 @@ export function useOabMockHome() {
       } catch (err) {
         if (err instanceof ApiError && err.isSubscriptionRequired) {
           setPaywall(true);
-        } else if (err instanceof ApiError && err.status === 409) {
+        } else if (err instanceof ApiError && err.status === 409 && err.code !== "not_enough_answers") {
           // One at a time: another device started one meanwhile; show it.
           reload();
         } else {

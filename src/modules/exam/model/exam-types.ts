@@ -59,6 +59,9 @@ export interface ExamGoal {
   askOutcome: boolean;
 }
 
+/** Where the exam date is edited ("Sua prova", in the study plan). */
+export const EXAM_DATE_HREF = "/plano#sua-prova";
+
 /** "Faltam 23 dias para o ENEM", "É hoje. Boa prova!", or null without a future exam date. */
 export function examCountdownLabel(daysToExam: number | null, exam: StudyExam): string | null {
   if (daysToExam === null || daysToExam < 0) return null;

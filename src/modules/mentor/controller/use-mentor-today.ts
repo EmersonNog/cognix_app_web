@@ -18,6 +18,7 @@ export function useMentorToday() {
   const requestId = useRef(0);
   const [savingMood, setSavingMood] = useState<MentorMood | null>(null);
   const [checkinFailed, setCheckinFailed] = useState(false);
+  const checkinRequest = useRef<Promise<MentorToday> | null>(null);
 
   const request = useCallback(() => {
     const id = ++requestId.current;
@@ -55,6 +56,12 @@ export function useMentorToday() {
       setError(null);
       request();
     },
+    /** Loads the day again with the current one still on screen (the weekly goal changed). */
+    async refresh() {
+      // A check-in still on the way answers first, or its new mood could be lost.
+      await checkinRequest.current?.catch(() => {});
+      request();
+    },
     savingMood,
     checkinFailed,
     async checkin(mood: MentorMood) {
@@ -64,11 +71,13 @@ export function useMentorToday() {
       // A load still on the way would bring the day before the check-in.
       const id = ++requestId.current;
       try {
-        const updated = await putMentorCheckin(mood);
+        checkinRequest.current = putMentorCheckin(mood);
+        const updated = await checkinRequest.current;
         if (id === requestId.current) setData(updated);
       } catch {
         if (id === requestId.current) setCheckinFailed(true);
       } finally {
+        checkinRequest.current = null;
         setSavingMood(null);
       }
     },

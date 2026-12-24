@@ -2,7 +2,12 @@ import type { MentorPracticeItem, MentorSignal } from "@/src/modules/mentor/mode
 import { trainingAreaHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import { ButtonLink, ProgressBar, TextAction } from "@/src/shared/view/components/cognix-ui";
 
-/* Pieces shared by "Suas previsões" and "Como você estuda". */
+/* Pieces shared by the Mentoria's sections and "Como você estuda". */
+
+/** The subject page with the assunto chosen, as "Para revisar" opens it. */
+export function subjectHref(item: { discipline: string; subcategory: string; tema: string | null }): string {
+  return trainingDetailHref(item.discipline, item.subcategory, item.tema ? [item.tema] : []);
+}
 
 export function questionsLabel(count: number): string {
   return `${count} ${count === 1 ? "questão" : "questões"}`;
@@ -45,7 +50,7 @@ export function Bars({ rows }: { rows: BarRow[] }) {
   );
 }
 
-/** A row with one action: a stopped session, a matéria to practice. */
+/** A row with one action: a stopped session, a matéria or assunto to practice. */
 export function ActionRow({ title, detail, href, action }: { title: string; detail: string; href: string; action: string }) {
   return (
     <li className="flex items-center gap-3 border-b border-border py-3.5 last:border-b-0 last:pb-0">

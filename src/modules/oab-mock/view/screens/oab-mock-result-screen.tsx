@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { BackLink } from "@/src/modules/account/view/components/back-link";
 import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
@@ -8,6 +9,7 @@ import {
   OAB_MOCK_HREF,
   formatDuration,
   formatMockDate,
+  oabMockResultHref,
   type OabMockResult,
   type OabMockReviewItem,
 } from "@/src/modules/oab-mock/model/oab-mock-types";
@@ -28,15 +30,17 @@ import {
   Stat,
   StatRow,
   TextAction,
+  textLinkClass,
 } from "@/src/shared/view/components/cognix-ui";
 
 type ReviewFilter = "all" | "wrong" | "blank" | "correct";
 
 /**
- * Result of a delivered simulado: the score out of 80 against the pass mark,
- * time, accuracy per matéria (with the exam's count), the score forecast and
- * the question-by-question review with the marked letter, the correct one
- * and the hint.
+ * Result of a delivered simulado: the score against the pass mark (the one on
+ * the difficulties has none), the previous one, time, accuracy per matéria
+ * (with the exam's count, or the accuracy before the simulado), the score
+ * forecast and the question-by-question review with the marked letter, the
+ * correct one and the hint.
  */
 export function OabMockResultScreen({ mockId }: { mockId: number }) {
   const result = useOabMockResult(mockId);
@@ -97,23 +101,30 @@ function ResultBody({ data }: { data: OabMockResult }) {
           {data.correctCount}
           <span className="text-[22px] font-normal text-muted"> de {data.total}</span>
         </h1>
-        <span
-          className={`mb-1 rounded-[8px] border-[1.5px] px-2.5 py-1 text-[14px] font-bold ${
-            data.passed ? "border-highlight bg-highlight text-on-highlight" : "border-border text-foreground"
-          }`}
-        >
-          {data.verdict ||
-            (data.passed
-              ? "Aprovado na 1ª fase"
-              : data.passMark - data.correctCount === 1
-                ? "Faltou 1 acerto"
-                : `Faltaram ${data.passMark - data.correctCount} acertos`)}
-        </span>
+        {data.passed !== null && (
+          <span
+            className={`mb-1 rounded-[8px] border-[1.5px] px-2.5 py-1 text-[14px] font-bold ${
+              data.passed ? "border-highlight bg-highlight text-on-highlight" : "border-border text-foreground"
+            }`}
+          >
+            {data.verdict}
+          </span>
+        )}
       </div>
       <p className="mt-2 text-[15px] text-muted">
-        A aprovação na 1ª fase é com {data.passMark} acertos.
-        {data.autoSubmitted && " O tempo de 5 horas acabou e o simulado foi entregue automaticamente."}
+        {data.passMark === null
+          ? `${Math.round((data.correctCount / data.total) * 100)}% de acerto. As questões saem dos assuntos mais difíceis para você, por isso a nota não se compara com a da prova.`
+          : `A aprovação na 1ª fase é com ${data.passMark} acertos.`}
+        {data.autoSubmitted && " O tempo acabou e o simulado foi entregue automaticamente."}
       </p>
+      {data.previous && (
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] text-foreground">
+          {data.previous.text}
+          <Link href={oabMockResultHref(data.previous.id)} className={textLinkClass}>
+            Ver o anterior
+          </Link>
+        </p>
+      )}
 
       <div className="mt-6 max-w-2xl">
         <StatRow>
@@ -135,7 +146,7 @@ function ResultBody({ data }: { data: OabMockResult }) {
                     <span className="min-w-0 truncate text-[15px] text-foreground">{subject.subject}</span>
                     <span className="shrink-0 text-[14px] tabular-nums text-muted">
                       <span className="font-semibold text-foreground">{subject.correct}</span> de {subject.total}
-                      {subject.officialCount > 0 && subject.officialCount !== subject.total
+                      {data.passMark !== null && subject.officialCount > 0 && subject.officialCount !== subject.total
                         ? ` (${subject.officialCount} no edital)`
                         : ""}
                     </span>
@@ -145,6 +156,12 @@ function ResultBody({ data }: { data: OabMockResult }) {
                     tone="ink"
                     className="mt-2 h-1.5!"
                   />
+                  {subject.beforePercent !== null && subject.total > 0 && (
+                    <p className="mt-1.5 text-[13px] tabular-nums text-muted">
+                      {Math.round((subject.correct / subject.total) * 100)}% neste simulado, {subject.beforePercent}% nos 90
+                      dias antes
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>

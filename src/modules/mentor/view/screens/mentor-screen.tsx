@@ -10,6 +10,7 @@ import {
   MENTOR_NAME,
   MENTOR_PLAN_REVIEWS,
   MENTOR_PORTRAIT,
+  isExamWeek,
   mentorReportsHref,
   mentorSubjectLabel,
   mentorUpdatedLabel,
@@ -17,6 +18,7 @@ import {
   type MentorAttentionItem,
   type MentorBehavior,
   type MentorExam,
+  type MentorExamPlan,
   type MentorFrequency,
   type MentorGoal,
   type MentorMood,
@@ -26,11 +28,13 @@ import {
   type MentorToday,
 } from "@/src/modules/mentor/model/mentor-types";
 import { MentorBehaviorHighlights, MentorBehaviorSection } from "@/src/modules/mentor/view/components/mentor-behavior-section";
+import { MentorExamPlanBlocks, MentorExamPlanSection } from "@/src/modules/mentor/view/components/mentor-exam-plan-section";
 import { MentorOutlookBlocks, MentorOutlookSection } from "@/src/modules/mentor/view/components/mentor-outlook-section";
 import { MentorReportRow } from "@/src/modules/mentor/view/components/mentor-report-row";
+import { subjectHref } from "@/src/modules/mentor/view/components/mentor-signal-parts";
 import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
 import { examCountdownLabel, parseStudyExam } from "@/src/modules/exam/model/exam-types";
-import { dueReviewsSessionHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
+import { dueReviewsSessionHref } from "@/src/modules/training/model/training-routes";
 import { LockedPreview } from "@/src/shared/view/components/locked-preview";
 import { oabMockHomeHref, type OabForecast } from "@/src/modules/oab-mock/model/oab-mock-types";
 import { OabForecastCard } from "@/src/modules/oab-mock/view/components/oab-forecast-card";
@@ -53,19 +57,26 @@ import {
 const WEEKDAY_LETTERS = ["D", "S", "T", "Q", "Q", "S", "S"];
 const WEEKDAY_NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
-/** Check-in of the screen: absent behind the lock (the sample is not interactive). */
 interface CheckinControl {
   saving: MentorMood | null;
   failed: boolean;
   onSelect: (mood: MentorMood) => void;
 }
 
+/** What the screen can change: absent behind the lock (the sample is not interactive). */
+interface MentorControls {
+  checkin: CheckinControl;
+  onWeeklyGoalSaved: () => void;
+}
+
 /**
  * Mentoria (the app's `mentoria` route): the Mestre Pirangi's message of the
  * day, the check-in, today's goals and plan, due reviews, frequency,
  * attention points, the latest reports, achievements and the chat entry, all
- * from `GET /mentor/today`; "Suas previsões" and "Como você estuda" load on
- * their own.
+ * from `GET /mentor/today`; "Até a prova", "Suas previsões" and "Como você
+ * estuda" load on their own. In the exam week, "Semana da prova" comes first
+ * and the last two leave the screen; on the exam day only the message, "Dia
+ * da prova", the achievements and the chat stay.
  */
 export function MentorScreen() {
   const mentor = useMentorToday();
@@ -89,7 +100,7 @@ export function MentorScreen() {
           title="Sua mentoria diária"
           body={`O ${MENTOR_NAME} separa as questões do dia, acompanha sua frequência e mostra onde reforçar, com um plano ativo.`}
         >
-          <MentorSections data={LOCKED_SAMPLE} checkin={null} />
+          <MentorSections data={LOCKED_SAMPLE} controls={null} />
         </LockedPreview>
       ) : mentor.failed || mentor.data == null ? (
         <div className="grid justify-items-center gap-2 py-16 text-center">
@@ -99,33 +110,87 @@ export function MentorScreen() {
       ) : (
         <MentorSections
           data={mentor.data}
-          checkin={{ saving: mentor.savingMood, failed: mentor.checkinFailed, onSelect: (mood) => void mentor.checkin(mood) }}
+          controls={{
+            checkin: { saving: mentor.savingMood, failed: mentor.checkinFailed, onSelect: (mood) => void mentor.checkin(mood) },
+            onWeeklyGoalSaved: () => void mentor.refresh(),
+          }}
         />
       )}
     </div>
   );
 }
 
-function MentorSections({ data, checkin }: { data: MentorToday; checkin: CheckinControl | null }) {
+function MentorSections({ data, controls }: { data: MentorToday; controls: MentorControls | null }) {
+  const phase = data.exam?.phase ?? "sem_data";
+  const week = isExamWeek(phase);
+  const examDay = phase === "dia_da_prova";
+  const planTitle = examDay ? "Dia da prova" : week ? "Semana da prova" : "Até a prova";
+  // Behind the lock nothing is requested: the samples stand in.
+  const examPlan = controls ? (
+    <MentorExamPlanSection title={planTitle} onGoalSaved={controls.onWeeklyGoalSaved} />
+  ) : (
+    <MentorExamPlanBlocks title={planTitle} plan={LOCKED_EXAM_PLAN} goal={null} />
+  );
+  const achievements = data.achievements.length > 0 && <AchievementsSection items={data.achievements} />;
+  const chat = <ChatSection name={data.mentorName} />;
+
+  if (examDay) {
+    return (
+      <div>
+        <MentorHeader data={data} />
+        {examPlan}
+        <div className={`grid items-start gap-x-8 pt-7 ${achievements ? "xl:grid-cols-2" : ""}`}>
+          {achievements && <div className="min-w-0">{achievements}</div>}
+          <div className="min-w-0">{chat}</div>
+        </div>
+      </div>
+    );
+  }
+
+  // In the exam week the plan and the predictions leave the left column, and these move there: the columns stay even.
+  const reviews = <ReviewsSection dueToday={data.reviewsDueToday} />;
+  const frequency = <FrequencySection frequency={data.frequency} />;
+  const reports = <ReportsSection reports={data.reports} />;
+  // Only the OAB has the forecast, which makes the right column longer.
+  const reportsOnLeft = week && data.oabForecast !== null;
   return (
     <div>
       <MentorHeader data={data} />
-      <div className="grid items-start gap-x-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)]">
+      {week && examPlan}
+      <div
+        className={`grid items-start gap-x-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)] ${week ? "pt-7" : ""}`}
+      >
         <div className="min-w-0">
-          <CheckinSection mood={data.mood} control={checkin} />
+          <CheckinSection mood={data.mood} goal={data.goal} control={controls?.checkin ?? null} />
           <DaySection goal={data.goal} plan={data.plan} exam={data.exam} />
-          <ReviewsSection dueToday={data.reviewsDueToday} />
-          <FrequencySection frequency={data.frequency} />
-          {/* Behind the lock (no check-in) nothing is requested: the sample stands in. */}
-          {checkin ? <MentorOutlookSection /> : <MentorOutlookBlocks outlook={LOCKED_OUTLOOK} />}
+          {week ? (
+            <>
+              {reviews}
+              {frequency}
+              {reportsOnLeft && reports}
+            </>
+          ) : (
+            <>
+              {examPlan}
+              {controls ? (
+                // The goals' predictions follow the weekly goal: a new one loads them again.
+                <MentorOutlookSection key={data.goal.weeklyTarget} />
+              ) : (
+                <MentorOutlookBlocks outlook={LOCKED_OUTLOOK} />
+              )}
+            </>
+          )}
         </div>
         <div className="min-w-0">
+          {!week && reviews}
           {data.oabForecast && <OabForecastSection forecast={data.oabForecast} />}
+          {!week && frequency}
           <AttentionSection items={data.attention} />
-          {checkin ? <MentorBehaviorSection /> : <MentorBehaviorHighlights items={LOCKED_HIGHLIGHTS} />}
-          <ReportsSection reports={data.reports} />
-          {data.achievements.length > 0 && <AchievementsSection items={data.achievements} />}
-          <ChatSection name={data.mentorName} />
+          {/* It suggests matérias never practised: not in the exam week, which opens nothing new. */}
+          {!week && (controls ? <MentorBehaviorSection /> : <MentorBehaviorHighlights items={LOCKED_HIGHLIGHTS} />)}
+          {!reportsOnLeft && reports}
+          {achievements}
+          {chat}
         </div>
       </div>
     </div>
@@ -171,15 +236,30 @@ function MentorHeader({ data }: { data: MentorToday }) {
 /* ─── 2. Como você está hoje? (check-in) ─── */
 
 const MOOD_NOTES: Record<MentorMood, string> = {
-  cansado: "Hoje você está cansado. A meta ficou mais leve.",
+  cansado: "Hoje você está cansado.",
   normal: "Hoje você está no ritmo normal.",
-  animado: "Hoje você está animado. Tem um desafio extra, se quiser.",
+  animado: "Hoje você está animado.",
 };
 
 /** One tap, optional; once answered it shrinks to a line with "Mudar". */
-function CheckinSection({ mood, control }: { mood: MentorMood | null; control: CheckinControl | null }) {
+function CheckinSection({
+  mood,
+  goal,
+  control,
+}: {
+  mood: MentorMood | null;
+  goal: MentorGoal;
+  control: CheckinControl | null;
+}) {
   const [changing, setChanging] = useState(false);
   const open = mood === null || changing;
+  // No extra challenge close to the exam.
+  const effect =
+    mood === "cansado"
+      ? " A meta ficou mais leve."
+      : mood === "animado" && goal.challenge
+        ? " Tem um desafio extra, se quiser."
+        : "";
   return (
     <Section>
       <SectionTitle title="Como você está hoje?" />
@@ -203,7 +283,10 @@ function CheckinSection({ mood, control }: { mood: MentorMood | null; control: C
       ) : (
         mood && (
           <div className="flex items-center justify-between gap-3">
-            <p className="min-w-0 text-[15px] leading-[1.4] text-foreground">{MOOD_NOTES[mood]}</p>
+            <p className="min-w-0 text-[15px] leading-[1.4] text-foreground">
+              {MOOD_NOTES[mood]}
+              {effect}
+            </p>
             <TextAction onClick={() => setChanging(true)} disabled={!control || control.saving !== null}>
               Mudar
             </TextAction>
@@ -222,17 +305,20 @@ function CheckinSection({ mood, control }: { mood: MentorMood | null; control: C
 /* ─── 3. Seu dia: goals (today, week, month, exam) and "Separei para você" ─── */
 
 function DaySection({ goal, plan, exam }: { goal: MentorGoal; plan: MentorPlanItem[]; exam: MentorExam | null }) {
-  const percent = goal.todayTarget > 0 ? (goal.answeredToday / goal.todayTarget) * 100 : 0;
-  const goalMet = goal.todayTarget > 0 && goal.answeredToday >= goal.todayTarget;
+  // The goal may be 0: no count, no bar and nothing set apart.
+  const hasGoal = goal.todayTarget > 0;
+  const goalMet = hasGoal && goal.answeredToday >= goal.todayTarget;
   const studyExam = exam ? parseStudyExam(exam.exam) : null;
   const countdown = exam && studyExam ? examCountdownLabel(exam.daysLeft, studyExam) : null;
   return (
     <Section>
-      <SectionTitle title="Seu dia" count={`${goal.answeredToday} de ${goal.todayTarget}`} />
+      <SectionTitle title="Seu dia" count={hasGoal ? `${goal.answeredToday} de ${goal.todayTarget}` : undefined} />
       <p className="mb-2 text-[15px] text-foreground">
-        {goalMet ? "Meta de hoje cumprida." : goal.todayText || `Meta de hoje: ${goal.todayTarget} questões.`}
+        {goalMet
+          ? "Meta de hoje cumprida."
+          : goal.todayText || (hasGoal ? `Meta de hoje: ${goal.todayTarget} questões.` : "Hoje não tem meta de questões.")}
       </p>
-      <ProgressBar value={percent} />
+      {hasGoal && <ProgressBar value={(goal.answeredToday / goal.todayTarget) * 100} />}
       {goal.challenge !== null && goal.challenge > 0 && (
         <p className="mt-2 text-[14px] leading-[1.4] text-muted">
           Desafio extra, se quiser: mais {goal.challenge} {goal.challenge === 1 ? "questão" : "questões"} hoje.
@@ -254,13 +340,17 @@ function DaySection({ goal, plan, exam }: { goal: MentorGoal; plan: MentorPlanIt
         </p>
       )}
 
-      <h3 className="mb-1 mt-6 text-[17px] font-semibold text-foreground">Separei para você</h3>
+      {(hasGoal || plan.length > 0) && (
+        <h3 className="mb-1 mt-6 text-[17px] font-semibold text-foreground">Separei para você</h3>
+      )}
       {plan.length === 0 ? (
-        <p className="py-2 text-[15px] leading-[1.4] text-muted">
-          {goalMet
-            ? "Você já fez o combinado de hoje. Se quiser seguir, escolha uma matéria em Questões."
-            : "Nada separado por agora. Escolha uma matéria em Questões para começar."}
-        </p>
+        hasGoal && (
+          <p className="py-2 text-[15px] leading-[1.4] text-muted">
+            {goalMet
+              ? "Você já fez o combinado de hoje. Se quiser seguir, escolha uma matéria em Questões."
+              : "Nada separado por agora. Escolha uma matéria em Questões para começar."}
+          </p>
+        )
       ) : (
         <ul>
           {plan.map((item, index) => {
@@ -271,6 +361,11 @@ function DaySection({ goal, plan, exam }: { goal: MentorGoal; plan: MentorPlanIt
                   <span className="block text-[16px] text-foreground">
                     <span className="font-semibold tabular-nums">{item.count}</span>{" "}
                     {reviews ? (item.count === 1 ? "revisão" : "revisões") : `de ${mentorSubjectLabel(item)}`}
+                    {item.kind === "new" && (
+                      <span className="ml-2 inline-block rounded-full border border-border px-2 py-0.5 align-[2px] text-[12px] font-semibold leading-none text-muted">
+                        Novo
+                      </span>
+                    )}
                   </span>
                   {item.detail && <span className="mt-0.5 block text-[14px] leading-[1.35] text-muted">{item.detail}</span>}
                 </span>
@@ -284,11 +379,6 @@ function DaySection({ goal, plan, exam }: { goal: MentorGoal; plan: MentorPlanIt
       )}
     </Section>
   );
-}
-
-/** The subject page with the assunto chosen, as "Para revisar" opens it. */
-function subjectHref(item: MentorPlanItem | MentorAttentionItem): string {
-  return trainingDetailHref(item.discipline, item.subcategory, item.tema ? [item.tema] : []);
 }
 
 /* ─── 4. Revisões de hoje and the Caderno de erros ─── */
@@ -482,6 +572,19 @@ function ChatSection({ name }: { name: string }) {
   );
 }
 
+/** Example of "Até a prova" behind the lock. */
+const LOCKED_EXAM_PLAN: MentorExamPlan = {
+  phase: "consolidacao",
+  title: "Consolidação",
+  text: "Faltam 45 dias. É hora de firmar o que você já viu e seguir com os assuntos que mais caem.",
+  coverage: { percent: 48, text: "Você já passou por 58 dos 122 assuntos do edital." },
+  pace: { text: "Com 100 questões por semana, dá para ver o que falta antes da semana da prova.", applyWeekly: 100 },
+  mixText: "No seu dia: 40% de assunto novo e 60% de revisão.",
+  nextTopics: [{ discipline: "", subcategory: "Física", tema: "Termologia", detail: "um dos que mais caem" }],
+  week: null,
+  focusedMock: null,
+};
+
 /** Example of "Suas previsões" behind the lock. */
 const LOCKED_OUTLOOK: MentorOutlook = {
   card: null,
@@ -537,10 +640,10 @@ const LOCKED_SAMPLE: MentorToday = (() => {
       monthlyDone: 210,
     },
     plan: [
-      { discipline: "", subcategory: "", tema: null, count: 5, reason: MENTOR_PLAN_REVIEWS, detail: "revisões do caderno de erros que vencem hoje" },
-      { discipline: "", subcategory: "Física", tema: "Cinemática", count: 8, reason: "errors", detail: "você errou 5 de 7 ontem" },
-      { discipline: "", subcategory: "Matemática", tema: "Funções", count: 5, reason: "priority", detail: "" },
-      { discipline: "", subcategory: "Português", tema: null, count: 3, reason: "review", detail: "" },
+      { discipline: "", subcategory: "", tema: null, count: 5, reason: MENTOR_PLAN_REVIEWS, kind: "review", detail: "revisões do caderno de erros que vencem hoje" },
+      { discipline: "", subcategory: "Física", tema: "Cinemática", count: 8, reason: "errors", kind: "review", detail: "você errou 5 de 7 ontem" },
+      { discipline: "", subcategory: "Matemática", tema: "Funções", count: 5, reason: "priority", kind: "review", detail: "" },
+      { discipline: "", subcategory: "Português", tema: null, count: 3, reason: "review", kind: "review", detail: "" },
     ],
     frequency: {
       streakDays: 3,

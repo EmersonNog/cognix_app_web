@@ -26,10 +26,10 @@ export function clockSecondsAt(clock: ExamClock, nowMs: number): number {
 
 /**
  * State of the simulado in progress: loads it from the server (any device),
- * runs the 5-hour clock only while this page is open, saves every mark and
+ * runs its clock only while this page is open, saves every mark and
  * "para revisar" right away (the server never sends the answer key), banks
  * the clock every 30 s and on leaving, and delivers by itself when the time
- * runs out (the server does the same at 18 000 s, whichever comes first).
+ * runs out (the server does the same, whichever comes first).
  *
  * Marks show on screen at once; the ones the server has not confirmed stay
  * pending and ride along on the next save, so a dropped connection never
@@ -77,7 +77,7 @@ export function useOabMockExam() {
           return;
         }
         if (current.status === "finished") {
-          // The 5 hours were over: the server delivered it on this request.
+          // The time was over: the server delivered it on this request.
           closed.current = true;
           setDeliveredId(current.id);
           return;

@@ -36,9 +36,10 @@ import {
 
 /**
  * Simulado OAB: resume or abandon the one in progress, or start a new one
- * (misto, drawn per matéria in the edital's counts, or a past exam with its
- * 80 questions in the original order), plus the history of delivered ones.
- * Non-subscribers get the first one free; the second opens the paywall.
+ * (misto, drawn per matéria in the edital's counts; a past exam whole, in the
+ * original order; or a shorter one on the student's difficulties), plus the
+ * history of delivered ones. Non-subscribers get the first one free; the
+ * second opens the paywall.
  */
 export function OabMockHomeScreen({ origin }: { origin: OabMockOrigin }) {
   const router = useRouter();
@@ -67,7 +68,7 @@ export function OabMockHomeScreen({ origin }: { origin: OabMockOrigin }) {
         <BackLink href={backHref} />
         <Notice
           title="Simulado só para a OAB"
-          body="O simulado de 80 questões é para quem estuda para o Exame de Ordem. Você pode trocar a sua prova no Perfil."
+          body="O simulado é para quem estuda para o Exame de Ordem. Você pode trocar a sua prova no Perfil."
           action={
             <ButtonLink href="/perfil" size="md">
               Ir para o Perfil
@@ -114,7 +115,7 @@ export function OabMockHomeScreen({ origin }: { origin: OabMockOrigin }) {
       <CoverCard
         src="/covers/oab.jpg"
         title="Simulado OAB"
-        caption={`${data.blueprint.totalQuestions} questões · ${formatDuration(data.blueprint.timeLimitSeconds)} · aprovação com ${data.blueprint.passMark}`}
+        caption={`1ª fase: ${data.blueprint.passMark} acertos em ${data.blueprint.totalQuestions} questões para passar`}
         titleSize={28}
         className="mb-6 h-[150px] w-full rounded-[20px]! sm:h-[190px]"
       />
@@ -159,10 +160,10 @@ function InProgressSection({
       <div className="rounded-[20px] border border-border p-5">
         <p className="text-[17px] font-semibold text-foreground">{item.title}</p>
         <p className="mt-1 text-[14px] tabular-nums text-muted">
-          {item.answeredCount} de 80 respondidas
+          {item.answeredCount} de {item.totalQuestions} respondidas
           {item.flaggedCount > 0 && ` · ${item.flaggedCount} para revisar`} · restam {formatDuration(item.remainingSeconds)}
         </p>
-        <ProgressBar value={(item.answeredCount / 80) * 100} className="mt-3" />
+        <ProgressBar value={(item.answeredCount / item.totalQuestions) * 100} className="mt-3" />
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <ButtonLink href={OAB_MOCK_EXAM_HREF} size="md">
             Continuar
@@ -217,7 +218,7 @@ function StartSection({
   onStart: (kind: OabMockKind, examLabel: string | null) => Promise<void>;
 }) {
   const [pastOpen, setPastOpen] = useState(false);
-  const { access } = data;
+  const { access, focused } = data;
   const freeNote = !access.hasFullAccess
     ? access.freeAvailable
       ? "Seu primeiro simulado é grátis, do começo ao resultado."
@@ -237,8 +238,8 @@ function StartSection({
         <div className="flex flex-col rounded-[20px] border border-border p-5">
           <p className="text-[17px] font-semibold text-foreground">{OAB_MOCK_KIND_LABELS.mixed}</p>
           <p className="mt-1 flex-1 text-[14px] leading-[1.45] text-muted">
-            80 questões sorteadas na quantidade do edital de cada matéria, priorizando as que você ainda não respondeu e as
-            provas mais recentes.
+            {data.blueprint.totalQuestions} questões sorteadas na quantidade do edital de cada matéria, priorizando as que
+            você ainda não respondeu e as provas mais recentes.
           </p>
           <Button
             size="md"
@@ -253,7 +254,7 @@ function StartSection({
         <div className="flex flex-col rounded-[20px] border border-border p-5">
           <p className="text-[17px] font-semibold text-foreground">{OAB_MOCK_KIND_LABELS.past_exam}</p>
           <p className="mt-1 flex-1 text-[14px] leading-[1.45] text-muted">
-            Um Exame de Ordem completo, na ordem original da prova (questão 1 à 80).
+            Um Exame de Ordem completo, na ordem original da prova.
           </p>
           <Button
             variant="outline"
@@ -266,6 +267,26 @@ function StartSection({
             {data.pastExams.length === 0 ? "Nenhuma prova completa" : "Escolher a prova"}
           </Button>
         </div>
+        {focused && (
+          <div className="flex flex-col rounded-[20px] border border-border p-5 sm:col-span-2">
+            <p className="text-[17px] font-semibold text-foreground">{OAB_MOCK_KIND_LABELS.focused}</p>
+            <p id="focused-mock-text" className="mt-1 text-[14px] leading-[1.45] text-muted">
+              {focused.text}
+              {focused.available && focused.subjects.length > 0 && ` Matérias: ${focused.subjects.join(", ")}.`}
+            </p>
+            <Button
+              variant="outline"
+              size="md"
+              className="mt-4 sm:self-start"
+              aria-describedby="focused-mock-text"
+              loading={starting === "focused:"}
+              disabled={starting !== null || !focused.available}
+              onClick={() => void onStart("focused", null)}
+            >
+              Começar
+            </Button>
+          </div>
+        )}
       </div>
 
       {startError && (
@@ -277,7 +298,7 @@ function StartSection({
       {pastOpen && (
         <Dialog
           title="Escolha a prova"
-          description="Só aparecem as provas com as 80 questões no banco."
+          description="Só aparecem as provas com todas as questões no banco."
           onClose={() => setPastOpen(false)}
           closeButton
           size="lg"
@@ -318,7 +339,9 @@ function HistorySection({ data }: { data: OabMockHome }) {
             <ListRow
               key={item.id}
               title={item.title}
-              subtitle={[formatMockDate(item.finishedAt), item.passed ? "Aprovado" : "Não aprovado"].filter(Boolean).join(" · ")}
+              subtitle={[formatMockDate(item.finishedAt), item.passed === null ? "" : item.passed ? "Aprovado" : "Não aprovado"]
+                .filter(Boolean)
+                .join(" · ")}
               trailing={`${item.correctCount}/${item.total}`}
               href={oabMockResultHref(item.id)}
             />
@@ -331,17 +354,24 @@ function HistorySection({ data }: { data: OabMockHome }) {
 
 /** How it works, with the edital's distribution (from the API's blueprint). */
 function AboutSection({ data }: { data: OabMockHome }) {
-  const { blueprint } = data;
+  const { blueprint, focused } = data;
   return (
     <Section>
       <SectionTitle title="Como funciona" />
       <ul className="grid gap-2 text-[15px] leading-[1.45] text-muted">
         <li>
-          {blueprint.totalQuestions} questões de 4 alternativas e {formatDuration(blueprint.timeLimitSeconds)} de prova. Ao fim
-          do tempo, o simulado é entregue sozinho.
+          Simulado misto e prova anterior: {blueprint.totalQuestions} questões de 4 alternativas em{" "}
+          {formatDuration(blueprint.timeLimitSeconds)}, com aprovação a partir de {blueprint.passMark} acertos.
         </li>
+        {focused && focused.totalQuestions > 0 && (
+          <li>
+            Nas suas dificuldades: {focused.totalQuestions} questões em {formatDuration(focused.timeLimitSeconds)}, só para
+            treino, sem nota de aprovação.
+          </li>
+        )}
+        <li>Ao fim do tempo, o simulado é entregue sozinho.</li>
         <li>Navegue livremente, marque questões para revisar e veja a folha de respostas.</li>
-        <li>Certo e errado só aparecem depois de entregar. A aprovação é com {blueprint.passMark} acertos.</li>
+        <li>Certo e errado só aparecem depois de entregar.</li>
         <li>Pause quando quiser e continue depois, neste ou em outro aparelho.</li>
       </ul>
       {blueprint.subjects.length > 0 && (

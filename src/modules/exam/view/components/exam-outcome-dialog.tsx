@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ExamOutcome } from "@/src/modules/exam/model/exam-types";
+import { EXAM_DATE_HREF, type ExamOutcome } from "@/src/modules/exam/model/exam-types";
 import { Button, ButtonLink, MessageBox } from "@/src/shared/view/components/cognix-ui";
 import { Dialog } from "@/src/shared/view/components/dialog";
 
@@ -54,7 +54,7 @@ export function ExamOutcomeDialog({
             <Button variant="ghost" size="md" onClick={onClose}>
               Agora não
             </Button>
-            <ButtonLink href="/plano#sua-prova" size="md">
+            <ButtonLink href={EXAM_DATE_HREF} size="md">
               Cadastrar próxima data
             </ButtonLink>
           </>

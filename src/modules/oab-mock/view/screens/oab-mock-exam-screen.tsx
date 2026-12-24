@@ -24,8 +24,8 @@ function useRemainingSeconds(clock: ExamClock | null, limitSeconds: number): num
 }
 
 /**
- * The simulado as FGV applies it: free navigation over the 80 questions,
- * "Marcar para revisar", the folha de respostas, the 5-hour clock, "Pausar"
+ * The simulado as FGV applies it: free navigation over the questions,
+ * "Marcar para revisar", the folha de respostas, the clock, "Pausar"
  * (continue later on any device) and "Entregar". No right or wrong until
  * delivery; every mark is saved on the server as it is made.
  */
@@ -58,7 +58,7 @@ export function OabMockExamScreen() {
       <div className="max-w-2xl py-8">
         <Notice
           title="Nenhum simulado em andamento"
-          body="Comece um simulado misto ou uma prova anterior completa."
+          body="Comece um simulado misto, uma prova anterior completa ou um nas suas dificuldades."
           action={
             <ButtonLink href={OAB_MOCK_HREF} size="md">
               Ir para o Simulado OAB

@@ -43,5 +43,10 @@ export function useMentorResource<T>(fetcher: () => Promise<T>) {
       setResult(null);
       request();
     },
+    /** Puts the answer of another request (an edit) in place; a load still on the way is ignored. */
+    replace(data: T) {
+      requestId.current++;
+      setResult({ data, error: null });
+    },
   };
 }

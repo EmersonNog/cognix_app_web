@@ -2,6 +2,7 @@ import { ApiError, api } from "@/src/lib/api-client";
 import { isJsonObject } from "@/src/lib/json";
 import type {
   OabBlueprint,
+  OabFocusedMock,
   OabForecast,
   OabMockAccess,
   OabMockCurrent,
@@ -9,6 +10,7 @@ import type {
   OabMockHome,
   OabMockInProgress,
   OabMockKind,
+  OabMockPrevious,
   OabMockResult,
   OabPastExam,
 } from "@/src/modules/oab-mock/model/oab-mock-types";
@@ -22,8 +24,8 @@ export function isOabOnlyError(err: unknown): boolean {
 }
 
 /**
- * Home of the feature: `GET /oab/simulados` (blueprint, access, in progress),
- * the past exams and the history, in parallel.
+ * Home of the feature: `GET /oab/simulados` (blueprint, access, in progress,
+ * the one on the difficulties), the past exams and the history, in parallel.
  */
 export async function fetchOabMockHome(): Promise<OabMockHome> {
   const [overview, past, history] = await Promise.all([
@@ -32,10 +34,12 @@ export async function fetchOabMockHome(): Promise<OabMockHome> {
     api.get<unknown>(`${BASE}/history`),
   ]);
   const root = record(overview);
+  const blueprint = parseBlueprint(root.blueprint);
   return {
-    blueprint: parseBlueprint(root.blueprint),
+    blueprint,
     access: parseAccess(root.access),
-    inProgress: parseInProgress(root.in_progress),
+    inProgress: parseInProgress(root.in_progress, blueprint),
+    focused: parseOabFocusedMock(root.focused),
     pastExams: records(record(past).items).flatMap(parsePastExam),
     history: records(record(history).items).flatMap(parseHistoryItem),
   };
@@ -73,7 +77,7 @@ function progressBody(progress: OabMockProgress) {
 
 /**
  * `PATCH /{id}`: saves marks and banks the clock. Answers whether the exam
- * is still running: at 5 hours the server delivers it in the same request.
+ * is still running: out of time, the server delivers it in the same request.
  */
 export async function saveOabMockProgress(id: number, progress: OabMockProgress): Promise<{ finished: boolean }> {
   const root = record(await api.patch<unknown>(`${BASE}/${id}`, progressBody(progress)));
@@ -129,12 +133,8 @@ function letter(raw: unknown): string | null {
   return /^[A-E]$/.test(value) ? value : null;
 }
 
-function parseKind(raw: unknown): OabMockKind {
-  return text(raw) === "past_exam" ? "past_exam" : "mixed";
-}
-
 function parseTitle(root: JsonRecord): string {
-  return text(root.title) || text(root.exam_label) || (parseKind(root.kind) === "past_exam" ? "Prova anterior" : "Simulado misto");
+  return text(root.title) || text(root.exam_label) || "Simulado OAB";
 }
 
 function parseBlueprint(raw: unknown): OabBlueprint {
@@ -159,14 +159,15 @@ function parseAccess(raw: unknown): OabMockAccess {
   };
 }
 
-function parseInProgress(raw: unknown): OabMockInProgress | null {
+/** An API that does not send the total yet only has whole exams: the blueprint's count. */
+function parseInProgress(raw: unknown, blueprint: OabBlueprint): OabMockInProgress | null {
   if (!isJsonObject(raw)) return null;
   const id = int(raw.id);
   if (id === 0) return null;
   return {
     id,
-    kind: parseKind(raw.kind),
     title: parseTitle(raw),
+    totalQuestions: int(raw.total_questions) || blueprint.totalQuestions,
     answeredCount: int(raw.answered_count),
     flaggedCount: int(raw.flagged_count),
     elapsedSeconds: int(raw.elapsed_seconds),
@@ -198,8 +199,8 @@ function parseHistoryItem(item: JsonRecord): OabMockHistoryItem[] {
       finishedAt: instant(item.finished_at),
       elapsedSeconds: int(item.elapsed_seconds),
       correctCount: int(item.correct_count),
-      total: int(item.total) || 80,
-      passed: item.passed === true,
+      total: int(item.total),
+      passed: typeof item.passed === "boolean" ? item.passed : null,
     },
   ];
 }
@@ -209,6 +210,9 @@ function parseCurrent(payload: unknown): OabMockCurrent | null {
   const id = int(root.id);
   if (id === 0) return null;
   if (text(root.status) === "finished") return { status: "finished", id };
+  const limitSeconds = int(root.time_limit_seconds);
+  // Without its limit the clock would deliver it at once.
+  if (limitSeconds === 0) throw new Error("Invalid OAB mock exam");
   const answers: Record<number, string> = {};
   for (const [key, value] of Object.entries(record(root.answers))) {
     const questionId = optionalInt(key);
@@ -231,8 +235,29 @@ function parseCurrent(payload: unknown): OabMockCurrent | null {
         return questionId !== null && questionId > 0 ? [questionId] : [];
       }),
       elapsedSeconds: int(root.elapsed_seconds),
-      limitSeconds: int(root.time_limit_seconds) || 5 * 60 * 60,
+      limitSeconds,
     },
+  };
+}
+
+function parsePrevious(raw: unknown): OabMockPrevious | null {
+  const previous = record(raw);
+  const id = int(previous.id);
+  const sentence = text(previous.text);
+  return id > 0 && sentence ? { id, text: sentence } : null;
+}
+
+/** The "Nas suas dificuldades" block of the home and of `GET /mentor/exam-plan`; null when absent. */
+export function parseOabFocusedMock(raw: unknown): OabFocusedMock | null {
+  const focused = record(raw);
+  const sentence = text(focused.text);
+  if (!sentence) return null;
+  return {
+    available: focused.available === true,
+    totalQuestions: int(focused.total_questions),
+    timeLimitSeconds: int(focused.time_limit_seconds),
+    subjects: (Array.isArray(focused.subjects) ? focused.subjects : []).map(text).filter(Boolean),
+    text: sentence,
   };
 }
 
@@ -240,25 +265,31 @@ function parseResult(payload: unknown): OabMockResult {
   const root = record(payload);
   const id = int(root.id);
   if (id === 0) throw new Error("Invalid OAB mock result");
-  const total = int(root.total) || 80;
-  const passMark = int(root.pass_mark) || 40;
-  const correctCount = int(root.correct_count);
   return {
     id,
     title: parseTitle(root),
-    correctCount,
-    total,
+    correctCount: int(root.correct_count),
+    total: int(root.total),
     blankCount: int(root.blank_count),
-    passMark,
-    passed: typeof root.passed === "boolean" ? root.passed : correctCount >= passMark,
+    passMark: optionalInt(root.pass_mark),
+    passed: typeof root.passed === "boolean" ? root.passed : null,
     verdict: text(root.verdict),
     elapsedSeconds: int(root.elapsed_seconds),
     finishedAt: instant(root.finished_at),
     autoSubmitted: root.auto_submitted === true,
+    previous: parsePrevious(root.previous),
     subjects: records(root.subjects).flatMap((item) => {
       const subject = text(item.subject);
       if (!subject) return [];
-      return [{ subject, officialCount: int(item.official_count), total: int(item.total), correct: int(item.correct) }];
+      return [
+        {
+          subject,
+          officialCount: int(item.official_count),
+          total: int(item.total),
+          correct: int(item.correct),
+          beforePercent: optionalInt(item.before_percent),
+        },
+      ];
     }),
     review: records(root.questions).flatMap((item, index) => {
       const question = normalizeQuestion(record(item.question));

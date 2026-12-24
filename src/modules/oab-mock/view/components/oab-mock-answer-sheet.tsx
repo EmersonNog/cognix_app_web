@@ -1,7 +1,7 @@
 import type { OabMockQuestion } from "@/src/modules/oab-mock/model/oab-mock-types";
 
 /**
- * Folha de respostas: the 1–80 grid. Answered numbers are ink-filled (with the
+ * Folha de respostas: the numbered grid. Answered numbers are ink-filled (with the
  * letter), "para revisar" ones carry a marca-texto corner, the current one a
  * ring. Tapping a number opens that question.
  */

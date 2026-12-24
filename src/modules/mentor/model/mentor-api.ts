@@ -1,7 +1,7 @@
 import { api } from "@/src/lib/api-client";
 import { isJsonObject } from "@/src/lib/json";
 import { postChatMessages } from "@/src/modules/ai-chat/model/ai-chat-api";
-import { parseOabForecast } from "@/src/modules/oab-mock/model/oab-mock-api";
+import { parseOabFocusedMock, parseOabForecast } from "@/src/modules/oab-mock/model/oab-mock-api";
 import type { AiChatMessage } from "@/src/modules/ai-chat/model/ai-chat";
 import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import {
@@ -12,12 +12,18 @@ import {
   type MentorAttentionItem,
   type MentorBehavior,
   type MentorDay,
+  type MentorExamDay,
+  type MentorExamPace,
+  type MentorExamPlan,
+  type MentorExamWeek,
   type MentorFrequencyStatus,
   type MentorGoalChance,
   type MentorMood,
+  type MentorNextTopic,
   type MentorOutlook,
   type MentorOutlookCard,
   type MentorPendingSession,
+  type MentorPhase,
   type MentorPlanItem,
   type MentorPracticeItem,
   type MentorReport,
@@ -40,6 +46,18 @@ export async function fetchMentorToday(): Promise<MentorToday> {
 /** `PUT /mentor/checkin`: today's mood; answers with the updated day (goal and summary follow the mood). */
 export async function putMentorCheckin(mood: MentorMood): Promise<MentorToday> {
   return parseMentorToday(await api.put<unknown>("/mentor/checkin", { mood }));
+}
+
+/** `GET /mentor/exam-plan`: the way to the exam (phase, coverage, pace, exam week), all by rule (no AI). */
+export async function fetchMentorExamPlan(): Promise<MentorExamPlan> {
+  return parseMentorExamPlan(await api.get<unknown>("/mentor/exam-plan"));
+}
+
+/** `POST /mentor/exam-plan/weekly-goal`: only the saved plan's weekly goal; answers with the updated exam plan. */
+export async function saveMentorWeeklyGoal(weeklyQuestions: number): Promise<MentorExamPlan> {
+  return parseMentorExamPlan(
+    await api.post<unknown>("/mentor/exam-plan/weekly-goal", { weekly_questions_goal: weeklyQuestions }),
+  );
 }
 
 /** `GET /mentor/outlook`: the home card and the predictions, all by rule (no AI, no quota). */
@@ -111,6 +129,10 @@ function int(raw: unknown): number {
   return Math.max(0, optionalInt(raw) ?? 0);
 }
 
+function texts(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.map(text).filter(Boolean) : [];
+}
+
 /** Calendar day `YYYY-MM-DD` as a local date (no time zone shift). */
 function parseDay(raw: unknown): { key: string; date: Date } | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(raw));
@@ -145,6 +167,7 @@ function parsePlanItem(item: JsonRecord): MentorPlanItem[] {
       tema: text(item.tema) || null,
       count,
       reason,
+      kind: item.kind === "new" ? "new" : "review",
       detail: text(item.detail),
     },
   ];
@@ -211,6 +234,7 @@ export function parseMentorToday(payload: unknown): MentorToday {
     exam: exam
       ? {
           exam: text(exam.exam),
+          phase: parsePhase(exam.phase),
           examDate: parseDay(exam.exam_date)?.date ?? null,
           daysLeft: optionalInt(exam.days_left),
           questionsUntilExam: optionalInt(exam.questions_until_exam),
@@ -220,6 +244,73 @@ export function parseMentorToday(payload: unknown): MentorToday {
     reviewsDueToday: int(record(root.reviews).due_today),
     reports: parseReportsBlock(root.reports),
     oabForecast: parseOabForecast(root.oab_forecast),
+  };
+}
+
+const PHASES: readonly MentorPhase[] = [
+  "sem_data",
+  "construcao",
+  "consolidacao",
+  "reta_final",
+  "semana_da_prova",
+  "dia_da_prova",
+  "pos_prova",
+];
+
+/** A phase this version does not know (or a missing one) behaves as no exam date. */
+function parsePhase(raw: unknown): MentorPhase {
+  return PHASES.find((phase) => phase === raw) ?? "sem_data";
+}
+
+function parsePace(pace: JsonRecord): MentorExamPace | null {
+  const sentence = text(pace.text);
+  if (!sentence) return null;
+  const suggested = int(pace.suggested_weekly);
+  return { text: sentence, applyWeekly: pace.can_apply === true && suggested > 0 ? suggested : null };
+}
+
+function parseNextTopic(item: JsonRecord): MentorNextTopic[] {
+  const discipline = text(item.discipline);
+  const subcategory = text(item.subcategory);
+  if (!discipline || !subcategory) return [];
+  return [{ discipline, subcategory, tema: text(item.tema) || null, detail: text(item.detail) }];
+}
+
+function parseExamWeek(raw: unknown): MentorExamWeek | null {
+  if (!isJsonObject(raw)) return null;
+  return {
+    days: records(raw.days).flatMap((item): MentorExamDay[] => {
+      const label = text(item.label);
+      if (!label) return [];
+      return [
+        {
+          key: text(item.date) || label,
+          label,
+          isToday: item.is_today === true,
+          title: text(item.title),
+          tasks: texts(item.tasks),
+        },
+      ];
+    }),
+    checklist: texts(raw.checklist),
+    tips: texts(raw.tips),
+  };
+}
+
+export function parseMentorExamPlan(payload: unknown): MentorExamPlan {
+  const root = record(payload);
+  const coverage = record(root.coverage);
+  const coverageText = text(coverage.text);
+  return {
+    phase: parsePhase(root.phase),
+    title: text(root.title),
+    text: text(root.text),
+    coverage: coverageText ? { percent: Math.min(100, int(coverage.percent)), text: coverageText } : null,
+    pace: parsePace(record(root.pace)),
+    mixText: text(record(root.mix).text) || null,
+    nextTopics: records(root.next_topics).flatMap(parseNextTopic).slice(0, 3),
+    week: parseExamWeek(root.week),
+    focusedMock: parseOabFocusedMock(root.focused_mock),
   };
 }
 
@@ -327,7 +418,7 @@ function parsePendingSession(item: JsonRecord): MentorPendingSession[] {
       subcategory,
       mode: parseSessionMode(item.mode),
       roundSize: optionalInt(item.round_size),
-      temas: Array.isArray(item.temas) ? item.temas.map(text).filter(Boolean) : [],
+      temas: texts(item.temas),
       trail: parseTrailSource(item.trail),
       text: text(item.text),
     },

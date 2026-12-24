@@ -1,11 +1,12 @@
-import type { OabForecast } from "@/src/modules/oab-mock/model/oab-mock-types";
+import type { OabFocusedMock, OabForecast } from "@/src/modules/oab-mock/model/oab-mock-types";
 import type { ResumableSession } from "@/src/modules/training/model/training-routes";
 
 /**
- * Mentoria (`GET /mentor/today`, `GET /mentor/outlook`, `GET /mentor/behavior`,
- * `POST /mentor/chat`, `/mentor/reports`): the daily summary, the predictions,
- * how the student studies and the weekly/monthly reports the Mestre Pirangi
- * writes from the student's own numbers, as the app's Mentoria screen.
+ * Mentoria (`GET /mentor/today`, `GET /mentor/exam-plan`, `GET /mentor/outlook`,
+ * `GET /mentor/behavior`, `POST /mentor/chat`, `/mentor/reports`): the daily
+ * summary, the plan up to the exam, the predictions, how the student studies
+ * and the weekly/monthly reports the Mestre Pirangi writes from the student's
+ * own numbers, as the app's Mentoria screen.
  */
 
 export const MENTOR_NAME = "Mestre Pirangi";
@@ -31,7 +32,7 @@ export const MENTOR_MOODS: readonly { value: MentorMood; label: string }[] = [
 
 /** One goal count for all (API's single function): today, week and month. */
 export interface MentorGoal {
-  /** Official goal of today: base + catch-up, or the lighter one when tired. */
+  /** Official goal of today: base + catch-up, or the lighter one when tired or close to the exam; 0 on the exam day. */
   todayTarget: number;
   /** Only when `animado`: optional extra challenge; never changes `todayTarget`. */
   challenge: number | null;
@@ -59,8 +60,10 @@ export interface MentorPlanItem {
   /** The assunto inside the subject; null opens the plain subject. */
   tema: string | null;
   count: number;
-  /** Why it was picked (`reviews`, `errors`, `priority`, `review`...); free text from the API. */
+  /** Why it was picked (`reviews`, `errors`, `priority`, `review`, `new`...); free text from the API. */
   reason: string;
+  /** `new`: an assunto of the edital never answered before. */
+  kind: "new" | "review";
   /** Facts only, e.g. "você errou 5 de 7 ontem"; may be empty. */
   detail: string;
 }
@@ -100,8 +103,24 @@ export interface MentorAchievement {
   text: string;
 }
 
+/** Where the student is on the way to the exam; decided by the API alone. */
+export type MentorPhase =
+  | "sem_data"
+  | "construcao"
+  | "consolidacao"
+  | "reta_final"
+  | "semana_da_prova"
+  | "dia_da_prova"
+  | "pos_prova";
+
+/** The last 7 days and the exam day: the exam section leads the screen and what looks past the exam leaves it. */
+export function isExamWeek(phase: MentorPhase): boolean {
+  return phase === "semana_da_prova" || phase === "dia_da_prova";
+}
+
 export interface MentorExam {
   exam: string;
+  phase: MentorPhase;
   examDate: Date | null;
   daysLeft: number | null;
   /** Questions until the exam at the goal's pace; informative, null without a future exam date. */
@@ -131,6 +150,56 @@ export interface MentorToday {
   reports: MentorReportsBlock;
   /** Previsão de acertos of the OAB 1st phase; null when the student's exam is not the OAB. */
   oabForecast: OabForecast | null;
+}
+
+/* ─── Até a prova (`GET /mentor/exam-plan`) ─── */
+
+/** Whether the weekly goal covers the edital in time, in one sentence; never suggests a lower goal. */
+export interface MentorExamPace {
+  text: string;
+  /** Weekly goal the button saves; null when there is nothing to apply. */
+  applyWeekly: number | null;
+}
+
+/** One of the next assuntos to open, all new to the student. */
+export interface MentorNextTopic {
+  discipline: string;
+  subcategory: string;
+  tema: string | null;
+  detail: string;
+}
+
+/** One day of the exam week's script. */
+export interface MentorExamDay {
+  /** `YYYY-MM-DD`. */
+  key: string;
+  /** "Quarta, 6 de janeiro". */
+  label: string;
+  isToday: boolean;
+  title: string;
+  tasks: string[];
+}
+
+export interface MentorExamWeek {
+  /** Today up to the exam day. */
+  days: MentorExamDay[];
+  checklist: string[];
+  tips: string[];
+}
+
+/** Blocks that do not apply to the phase or the exam are null (or empty): only they are hidden. */
+export interface MentorExamPlan {
+  phase: MentorPhase;
+  title: string;
+  text: string;
+  coverage: { percent: number; text: string } | null;
+  pace: MentorExamPace | null;
+  /** "No seu dia: 25% de assunto novo e 75% de revisão." */
+  mixText: string | null;
+  nextTopics: MentorNextTopic[];
+  week: MentorExamWeek | null;
+  /** OAB only. */
+  focusedMock: OabFocusedMock | null;
 }
 
 /* ─── Signals: shared by Suas previsões and Como você estuda ─── */
@@ -168,7 +237,7 @@ export interface MentorPracticeItem {
 export interface MentorOutlookCard {
   text: string;
   tone: "neutral" | "positive" | "attention";
-  /** Same goal as the Mentoria's "Seu dia"; null when missing. */
+  /** Same goal as the Mentoria's "Seu dia"; null when missing or 0 (exam day). */
   goal: { done: number; target: number } | null;
 }
 

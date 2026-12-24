@@ -2,9 +2,10 @@ import { MENTORIA_HREF } from "@/src/modules/mentor/model/mentor-types";
 import type { QuestionItem } from "@/src/modules/training/model/training-types";
 
 /**
- * Simulado OAB (`/oab/simulados/*`): the 80-question 1st-phase mock exam as
- * FGV applies it (5 hours, no right/wrong until delivery), and the score
- * forecast of the Mentoria. Only for students whose exam is OAB.
+ * Simulado OAB (`/oab/simulados/*`): the 1st-phase mock exam as FGV applies it
+ * (whole, or a shorter one on the student's difficulties; no right/wrong until
+ * delivery), and the score forecast of the Mentoria. Only for students whose
+ * exam is OAB. Question count and time always come from the API.
  */
 
 export const OAB_MOCK_HREF = "/treino/simulado-oab";
@@ -29,8 +30,11 @@ export function oabMockOriginHref(origin: OabMockOrigin): string {
   return origin === "mentoria" ? MENTORIA_HREF : "/treino";
 }
 
-/** Misto (drawn per matéria in the official counts) or a whole past exam in its original order. */
-export type OabMockKind = "mixed" | "past_exam";
+/**
+ * Misto (drawn per matéria in the official counts), a whole past exam in its
+ * original order, or fewer questions on the matérias with the most to gain.
+ */
+export type OabMockKind = "mixed" | "past_exam" | "focused";
 
 /** One matéria of the FGV blueprint, in exam order, with its question count. */
 export interface OabBlueprintSubject {
@@ -59,8 +63,8 @@ export interface OabMockAccess {
 /** The simulado in progress, as listed on the home (resume or abandon). */
 export interface OabMockInProgress {
   id: number;
-  kind: OabMockKind;
   title: string;
+  totalQuestions: number;
   answeredCount: number;
   flaggedCount: number;
   elapsedSeconds: number;
@@ -68,16 +72,29 @@ export interface OabMockInProgress {
   updatedAt: Date | null;
 }
 
+/** The simulado on the student's difficulties, before starting it (home and Mentoria). */
+export interface OabFocusedMock {
+  /** False without enough answers: `text` says what is missing. */
+  available: boolean;
+  totalQuestions: number;
+  timeLimitSeconds: number;
+  /** Matérias with the most to gain. */
+  subjects: string[];
+  text: string;
+}
+
 /** `GET /oab/simulados`, `/past-exams` and `/history` together: everything the home shows. */
 export interface OabMockHome {
   blueprint: OabBlueprint;
   access: OabMockAccess;
   inProgress: OabMockInProgress | null;
+  /** Null when the API does not send it (older version). */
+  focused: OabFocusedMock | null;
   pastExams: OabPastExam[];
   history: OabMockHistoryItem[];
 }
 
-/** A past exam with all 80 questions in the bank: `examLabel` is the key to start it, `title` the name to show. */
+/** A past exam with every question in the bank: `examLabel` is the key to start it, `title` the name to show. */
 export interface OabPastExam {
   examLabel: string;
   title: string;
@@ -87,7 +104,7 @@ export interface OabPastExam {
 
 /** One question of the simulado: never carries the answer key while in progress. */
 export interface OabMockQuestion {
-  /** 1-based position in the exam (1 → 80). */
+  /** 1-based position in the exam. */
   number: number;
   question: QuestionItem;
 }
@@ -106,7 +123,7 @@ export interface OabMockExam {
 }
 
 /**
- * `GET /current` (and every autosave) may find the 5 hours already over: the
+ * `GET /current` (and every autosave) may find the time already over: the
  * server delivered it, so the result opens instead.
  */
 export type OabMockCurrent = { status: "in_progress"; exam: OabMockExam } | { status: "finished"; id: number };
@@ -118,6 +135,14 @@ export interface OabMockSubjectScore {
   officialCount: number;
   total: number;
   correct: number;
+  /** Accuracy in the 90 days before the simulado; null without enough answers or outside the focused one. */
+  beforePercent: number | null;
+}
+
+/** The last one delivered before this, in the same format; `text` is "6 acertos a mais que no simulado anterior". */
+export interface OabMockPrevious {
+  id: number;
+  text: string;
 }
 
 /** One question of the result review: the marked letter (null = em branco) and the correct one. */
@@ -136,14 +161,16 @@ export interface OabMockResult {
   correctCount: number;
   total: number;
   blankCount: number;
-  passMark: number;
-  passed: boolean;
-  /** "Aprovado na 1ª fase (40+)" or "Faltaram 5 acertos", as the API words it. */
+  /** Null for the focused one: it is not the whole exam, so it neither passes nor fails. */
+  passMark: number | null;
+  passed: boolean | null;
+  /** "Aprovado na 1ª fase (40+)", "Faltaram 5 acertos" or "Você acertou 18 de 40 (45%)", as the API words it. */
   verdict: string;
   elapsedSeconds: number;
   finishedAt: Date | null;
-  /** Delivered by the clock (5 hours), not by the student. */
+  /** Delivered by the clock, not by the student. */
   autoSubmitted: boolean;
+  previous: OabMockPrevious | null;
   subjects: OabMockSubjectScore[];
   review: OabMockReviewItem[];
   /** Null for non-subscribers (the forecast is part of the Mentoria). */
@@ -158,7 +185,8 @@ export interface OabMockHistoryItem {
   elapsedSeconds: number;
   correctCount: number;
   total: number;
-  passed: boolean;
+  /** Null for the focused one. */
+  passed: boolean | null;
 }
 
 /** One matéria that weighs most to raise the score: official count × (1 − accuracy). */
@@ -196,13 +224,14 @@ export type OabForecast =
       disclaimer: string;
     };
 
-/** "Simulado misto" / "Prova anterior" for the mode choice. */
+/** The mode choice. */
 export const OAB_MOCK_KIND_LABELS: Record<OabMockKind, string> = {
   mixed: "Simulado misto",
   past_exam: "Prova anterior",
+  focused: "Nas suas dificuldades",
 };
 
-/** `H:MM:SS` of the exam clock (always with hours: the exam runs 5 of them). */
+/** `H:MM:SS` of the exam clock (always with hours: every simulado runs for more than one). */
 export function formatExamClock(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(seconds / 3600);
