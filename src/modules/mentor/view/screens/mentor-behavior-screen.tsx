@@ -5,20 +5,30 @@ import { BackLink } from "@/src/modules/account/view/components/back-link";
 import { useMentorBehavior } from "@/src/modules/mentor/controller/use-mentor-behavior";
 import {
   MENTORIA_HREF,
-  type MentorAvoidedSignal,
+  type MentorAttemptsSignal,
   type MentorBehavior,
+  type MentorBlankSignal,
+  type MentorInterruptionsSignal,
   type MentorPendingSignal,
   type MentorSignal,
 } from "@/src/modules/mentor/model/mentor-types";
-import { OAB_MOCK_EXAM_HREF } from "@/src/modules/oab-mock/model/oab-mock-types";
-import { resumeSessionHref, trainingAreaHref, trainingDetailHref } from "@/src/modules/training/model/training-routes";
 import {
-  ButtonLink,
+  ActionRow,
+  Bars,
+  PracticeRows,
+  questionsLabel,
+  SignalText,
+  type BarRow,
+} from "@/src/modules/mentor/view/components/mentor-signal-parts";
+import { OAB_MOCK_EXAM_HREF } from "@/src/modules/oab-mock/model/oab-mock-types";
+import { resumeSessionHref } from "@/src/modules/training/model/training-routes";
+import {
   LoadingBlock,
   PageTitle,
-  ProgressBar,
   Section,
   SectionTitle,
+  Stat,
+  StatRow,
   TextAction,
 } from "@/src/shared/view/components/cognix-ui";
 import { LockedContent } from "@/src/shared/view/components/locked-content";
@@ -62,7 +72,7 @@ export function MentorBehaviorScreen() {
 }
 
 function Signals({ data }: { data: MentorBehavior }) {
-  const { bestTime, longSessions, errorTypes, autonomy, pendingSessions, avoided } = data;
+  const { bestTime, longSessions, errorTypes, autonomy, pendingSessions, avoided, attempts, interruptions, blank } = data;
   return (
     <div>
       <SignalSection signal={bestTime}>
@@ -70,7 +80,7 @@ function Signals({ data }: { data: MentorBehavior }) {
           rows={bestTime.periods.map((period) => ({
             key: period.key,
             label: period.label,
-            note: `${period.hours} · ${questions(period.answered)}`,
+            note: `${period.hours} · ${questionsLabel(period.answered)}`,
             percent: period.accuracy,
             strong: period.key === bestTime.best,
           }))}
@@ -81,7 +91,7 @@ function Signals({ data }: { data: MentorBehavior }) {
           rows={longSessions.groups.map((group) => ({
             key: group.label,
             label: group.label,
-            note: questions(group.answered),
+            note: questionsLabel(group.answered),
             percent: group.accuracy,
           }))}
         />
@@ -104,23 +114,27 @@ function Signals({ data }: { data: MentorBehavior }) {
           rows={autonomy.items.map((item) => ({
             key: item.key,
             label: item.label,
-            note: questions(item.count),
+            note: questionsLabel(item.count),
             percent: item.percent,
           }))}
         />
       </SignalSection>
       <PendingSection signal={pendingSessions} />
       {/* Few answers do not mean a matéria was left aside, so the block waits for enough of them. */}
-      {avoided.ready && <AvoidedSection signal={avoided} />}
+      {avoided.ready && (
+        <SignalSection signal={avoided}>
+          <PracticeRows items={avoided.items} />
+        </SignalSection>
+      )}
+      {attempts && <AttemptsSection signal={attempts} />}
+      {interruptions && <InterruptionsSection signal={interruptions} />}
+      {blank && <BlankSection signal={blank} />}
       <p className="mt-2 text-[13px] leading-[1.4] text-muted">
-        Considera as suas respostas dos últimos {data.windowDays} dias.
+        Considera as suas respostas dos últimos {data.windowDays} dias
+        {blank ? "; as questões em branco vêm dos seus simulados terminados mais recentes." : "."}
       </p>
     </div>
   );
-}
-
-function questions(count: number): string {
-  return `${count} ${count === 1 ? "questão" : "questões"}`;
 }
 
 /** Title and sentence of a signal; the details only with enough answers. */
@@ -128,55 +142,9 @@ function SignalSection({ signal, children }: { signal: MentorSignal; children: R
   return (
     <Section>
       <SectionTitle title={signal.title} />
-      <p className={`text-[15px] leading-[1.45] ${signal.ready ? "text-foreground" : "text-muted"}`}>{signal.text}</p>
+      <SignalText signal={signal} />
       {signal.ready && children}
     </Section>
-  );
-}
-
-interface BarRow {
-  key: string;
-  label: string;
-  note: string;
-  percent: number;
-  /** Filled with marca-texto; the others with ink. */
-  strong?: boolean;
-  tip?: string;
-}
-
-function Bars({ rows }: { rows: BarRow[] }) {
-  return (
-    <ul className="mt-5 grid gap-4">
-      {rows.map((row) => (
-        <li key={row.key}>
-          <p className="mb-2 flex items-baseline justify-between gap-3">
-            <span className="min-w-0 text-[15px] text-foreground">
-              <span className={row.strong ? "font-semibold" : undefined}>{row.label}</span>
-              <span className="ml-2 text-[13px] tabular-nums text-muted">{row.note}</span>
-            </span>
-            <span className="shrink-0 text-[15px] font-semibold tabular-nums text-foreground">{row.percent}%</span>
-          </p>
-          <ProgressBar value={row.percent} tone={row.strong ? "highlight" : "ink"} />
-          {row.tip && <p className="mt-2 text-[14px] leading-[1.4] text-muted">{row.tip}</p>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/* ─── Sessões paradas and Matérias (or Áreas) deixadas de lado: rows with one action ─── */
-
-function ActionRow({ title, detail, href, action }: { title: string; detail: string; href: string; action: string }) {
-  return (
-    <li className="flex items-center gap-3 border-b border-border py-3.5 last:border-b-0 last:pb-0">
-      <span className="min-w-0 flex-1">
-        <span className="block text-[16px] text-foreground">{title}</span>
-        <span className="mt-0.5 block text-[14px] leading-[1.35] tabular-nums text-muted">{detail}</span>
-      </span>
-      <ButtonLink href={href} size="sm">
-        {action}
-      </ButtonLink>
-    </li>
   );
 }
 
@@ -208,21 +176,65 @@ function PendingSection({ signal }: { signal: MentorPendingSignal }) {
   );
 }
 
-function AvoidedSection({ signal }: { signal: MentorAvoidedSignal }) {
+function AttemptsSection({ signal }: { signal: MentorAttemptsSignal }) {
+  const { firstTry, retried, recovered, notRetried } = signal;
+  const rows: BarRow[] = [];
+  if (firstTry !== null) rows.push({ key: "first_try", label: "Acerto na primeira tentativa", percent: firstTry });
+  if (retried > 0) {
+    rows.push({
+      key: "recovered",
+      label: "Acerto ao refazer",
+      note: `${recovered} de ${retried}`,
+      percent: Math.round((recovered / retried) * 100),
+    });
+  }
   return (
     <SignalSection signal={signal}>
-      {signal.items.length > 0 && (
-        <ul className="mt-2">
-          {signal.items.map((item) => (
-            <ActionRow
-              key={item.label}
-              title={item.label}
-              detail={item.detail}
-              href={item.subcategory ? trainingDetailHref(item.discipline, item.subcategory) : trainingAreaHref(item.discipline)}
-              action="Praticar"
-            />
-          ))}
-        </ul>
+      {rows.length > 0 && <Bars rows={rows} />}
+      {notRetried > 0 && (
+        <p className="mt-4 text-[14px] leading-[1.4] tabular-nums text-muted">
+          {notRetried === 1 ? "1 questão errada ainda não refeita" : `${notRetried} questões erradas ainda não refeitas`}
+        </p>
+      )}
+    </SignalSection>
+  );
+}
+
+function InterruptionsSection({ signal }: { signal: MentorInterruptionsSignal }) {
+  const { count, resumed, unanswered } = signal;
+  return (
+    <SignalSection signal={signal}>
+      {count > 0 && (
+        <div className="mt-4">
+          <StatRow>
+            <Stat value={count} label={count === 1 ? "parada" : "paradas"} />
+            <Stat value={resumed} label={resumed === 1 ? "retomada" : "retomadas"} />
+            {/* Full simulados stay out of this sum, so a zero would not mean that nothing was left. */}
+            {unanswered > 0 && (
+              <Stat value={unanswered} label={unanswered === 1 ? "questão sem resposta" : "questões sem resposta"} />
+            )}
+          </StatRow>
+        </div>
+      )}
+    </SignalSection>
+  );
+}
+
+function BlankSection({ signal }: { signal: MentorBlankSignal }) {
+  const { blank, total, exams } = signal;
+  return (
+    <SignalSection signal={signal}>
+      {total > 0 && (
+        <Bars
+          rows={[
+            {
+              key: "blank",
+              label: "Em branco",
+              note: `${blank} de ${total} · ${exams} ${exams === 1 ? "simulado" : "simulados"}`,
+              percent: Math.round((blank / total) * 100),
+            },
+          ]}
+        />
       )}
     </SignalSection>
   );

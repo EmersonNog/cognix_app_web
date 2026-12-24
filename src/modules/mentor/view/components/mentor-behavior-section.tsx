@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { useMentorBehavior } from "@/src/modules/mentor/controller/use-mentor-behavior";
 import { MENTOR_BEHAVIOR_HREF, type MentorBehavior } from "@/src/modules/mentor/model/mentor-types";
-import { Section, SectionTitle, TextAction, textLinkClass } from "@/src/shared/view/components/cognix-ui";
+import { SectionLoadState } from "@/src/modules/mentor/view/components/mentor-signal-parts";
+import { Section, SectionTitle, textLinkClass } from "@/src/shared/view/components/cognix-ui";
 
 const TITLE = "Como você estuda";
 /** The section is a teaser: the page shows every signal. */
@@ -21,17 +22,10 @@ export function MentorBehaviorSection() {
   return (
     <Section>
       <SectionTitle title={TITLE} action={behavior.data && <SeeAllLink />} />
-      {behavior.loading ? (
-        <p role="status" className="text-[15px] leading-[1.4] text-muted">
-          Olhando as suas respostas…
-        </p>
-      ) : behavior.data ? (
+      {behavior.data ? (
         <p className="text-[15px] leading-[1.4] text-muted">{behavior.data.summaryText}</p>
       ) : (
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 text-[15px] leading-[1.4] text-muted">Não deu para carregar esta parte agora.</p>
-          <TextAction onClick={behavior.reload}>Tentar de novo</TextAction>
-        </div>
+        <SectionLoadState loading={behavior.loading} loadingLabel="Olhando as suas respostas…" onRetry={behavior.reload} />
       )}
     </Section>
   );

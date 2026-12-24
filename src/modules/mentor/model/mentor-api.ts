@@ -5,15 +5,21 @@ import { parseOabForecast } from "@/src/modules/oab-mock/model/oab-mock-api";
 import type { AiChatMessage } from "@/src/modules/ai-chat/model/ai-chat";
 import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import {
+  MENTOR_GOAL_CHANCE_LABELS,
   MENTOR_NAME,
   MENTOR_PLAN_REVIEWS,
+  type MentorAccuracyGroup,
   type MentorAttentionItem,
   type MentorBehavior,
   type MentorDay,
   type MentorFrequencyStatus,
+  type MentorGoalChance,
   type MentorMood,
+  type MentorOutlook,
+  type MentorOutlookCard,
   type MentorPendingSession,
   type MentorPlanItem,
+  type MentorPracticeItem,
   type MentorReport,
   type MentorReportKind,
   type MentorReportPrevious,
@@ -23,6 +29,7 @@ import {
   type MentorReportTotals,
   type MentorSignal,
   type MentorToday,
+  type MentorWeeklyGoalSignal,
 } from "@/src/modules/mentor/model/mentor-types";
 
 /** `GET /mentor/today`: the day's message, goal, plan, frequency, attention points and achievements. */
@@ -33,6 +40,11 @@ export async function fetchMentorToday(): Promise<MentorToday> {
 /** `PUT /mentor/checkin`: today's mood; answers with the updated day (goal and summary follow the mood). */
 export async function putMentorCheckin(mood: MentorMood): Promise<MentorToday> {
   return parseMentorToday(await api.put<unknown>("/mentor/checkin", { mood }));
+}
+
+/** `GET /mentor/outlook`: the home card and the predictions, all by rule (no AI, no quota). */
+export async function fetchMentorOutlook(): Promise<MentorOutlook> {
+  return parseMentorOutlook(await api.get<unknown>("/mentor/outlook"));
 }
 
 /** `GET /mentor/behavior`: how the student studies, from the last 30 days of answers. */
@@ -215,6 +227,81 @@ function parseSignal(signal: JsonRecord): MentorSignal {
   return { title: text(signal.title), ready: signal.status === "ready", text: text(signal.text) };
 }
 
+/** Null when the block is missing or has nothing to say: the screen skips it. */
+function parseOptionalSignal<T>(raw: unknown, parse: (signal: JsonRecord, base: MentorSignal) => T): T | null {
+  if (!isJsonObject(raw)) return null;
+  const base = parseSignal(raw);
+  return base.title && base.text ? parse(raw, base) : null;
+}
+
+function parseAccuracyGroup(item: JsonRecord): MentorAccuracyGroup {
+  return { label: text(item.label), accuracy: int(item.accuracy), answered: int(item.answered) };
+}
+
+/** Empty without the discipline: there is nothing to open. */
+function parsePracticeItem(item: JsonRecord, detail: unknown): MentorPracticeItem[] {
+  const discipline = text(item.discipline);
+  if (!discipline) return [];
+  const subcategory = text(item.subcategory) || null;
+  return [{ discipline, subcategory, label: text(item.label) || subcategory || discipline, detail: text(detail) }];
+}
+
+function parseOutlookCard(card: JsonRecord): MentorOutlookCard | null {
+  const sentence = text(card.text);
+  if (!sentence) return null;
+  const goal = record(card.goal);
+  const target = int(goal.target);
+  return {
+    text: sentence,
+    tone: card.tone === "positive" || card.tone === "attention" ? card.tone : "neutral",
+    goal: target > 0 ? { done: int(goal.done), target } : null,
+  };
+}
+
+function isGoalChance(value: string): value is MentorGoalChance {
+  return Object.hasOwn(MENTOR_GOAL_CHANCE_LABELS, value);
+}
+
+function parseWeeklyGoal(signal: JsonRecord, base: MentorSignal): MentorWeeklyGoalSignal | null {
+  const chance = text(signal.chance);
+  const known = isGoalChance(chance);
+  // A level this version cannot name hides the block.
+  if (base.ready && !known) return null;
+  return {
+    ...base,
+    chance: known ? chance : null,
+    daysLeft: int(signal.days_left),
+    perDay: optionalInt(signal.per_day),
+  };
+}
+
+export function parseMentorOutlook(payload: unknown): MentorOutlook {
+  const root = record(payload);
+  const signals = record(root.signals);
+  return {
+    card: parseOutlookCard(record(root.card)),
+    rhythm: parseOptionalSignal(signals.rhythm, (signal, base) => ({
+      ...base,
+      reasons: records(signal.reasons)
+        .map((reason) => text(reason.text))
+        .filter(Boolean),
+    })),
+    accuracyTrend: parseOptionalSignal(signals.accuracy_trend, (signal, base) => ({
+      ...base,
+      // Both are null without enough answers.
+      groups: records([signal.current, signal.previous]).map(parseAccuracyGroup),
+      falling: records(signal.falling).flatMap((item) => parsePracticeItem(item, item.text)),
+    })),
+    weeklyGoal: parseOptionalSignal(signals.weekly_goal, parseWeeklyGoal),
+    monthlyGoal: parseOptionalSignal(signals.monthly_goal, (signal, base) => ({
+      ...base,
+      done: int(signal.done),
+      target: int(signal.target),
+      projected: optionalInt(signal.projected),
+    })),
+  };
+}
+
 function parseSessionMode(raw: unknown): TrainingSessionMode {
   return raw === "round" || raw === "review" || raw === "checkpoint" ? raw : "full";
 }
@@ -278,11 +365,7 @@ export function parseMentorBehavior(payload: unknown): MentorBehavior {
     longSessions: {
       ...parseSignal(longSessions),
       // Both are null without enough answers.
-      groups: records([longSessions.early, longSessions.late]).map((item) => ({
-        label: text(item.label),
-        accuracy: int(item.accuracy),
-        answered: int(item.answered),
-      })),
+      groups: records([longSessions.early, longSessions.late]).map(parseAccuracyGroup),
     },
     errorTypes: {
       ...parseSignal(errorTypes),
@@ -311,15 +394,27 @@ export function parseMentorBehavior(payload: unknown): MentorBehavior {
     },
     avoided: {
       ...parseSignal(avoided),
-      items: records(avoided.items).flatMap((item) => {
-        const discipline = text(item.discipline);
-        if (!discipline) return [];
-        const subcategory = text(item.subcategory) || null;
-        return [
-          { discipline, subcategory, label: text(item.label) || subcategory || discipline, detail: text(item.detail) },
-        ];
-      }),
+      items: records(avoided.items).flatMap((item) => parsePracticeItem(item, item.detail)),
     },
+    attempts: parseOptionalSignal(signals.attempts, (signal, base) => ({
+      ...base,
+      firstTry: optionalInt(signal.first_try),
+      retried: int(signal.retried),
+      recovered: int(signal.recovered),
+      notRetried: int(signal.not_retried),
+    })),
+    interruptions: parseOptionalSignal(signals.interruptions, (signal, base) => ({
+      ...base,
+      count: int(signal.count),
+      resumed: int(signal.resumed),
+      unanswered: int(signal.unanswered),
+    })),
+    blank: parseOptionalSignal(signals.blank, (signal, base) => ({
+      ...base,
+      blank: int(signal.blank),
+      total: int(signal.total),
+      exams: int(signal.exams),
+    })),
   };
 }
 

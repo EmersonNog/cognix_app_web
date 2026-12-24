@@ -2,10 +2,10 @@ import type { OabForecast } from "@/src/modules/oab-mock/model/oab-mock-types";
 import type { ResumableSession } from "@/src/modules/training/model/training-routes";
 
 /**
- * Mentoria (`GET /mentor/today`, `GET /mentor/behavior`, `POST /mentor/chat`,
- * `/mentor/reports`): the daily summary, how the student studies and the
- * weekly/monthly reports the Mestre Pirangi writes from the student's own
- * numbers, as the app's Mentoria screen.
+ * Mentoria (`GET /mentor/today`, `GET /mentor/outlook`, `GET /mentor/behavior`,
+ * `POST /mentor/chat`, `/mentor/reports`): the daily summary, the predictions,
+ * how the student studies and the weekly/monthly reports the Mestre Pirangi
+ * writes from the student's own numbers, as the app's Mentoria screen.
  */
 
 export const MENTOR_NAME = "Mestre Pirangi";
@@ -133,11 +133,11 @@ export interface MentorToday {
   oabForecast: OabForecast | null;
 }
 
-/* ─── Como você estuda (`GET /mentor/behavior`) ─── */
+/* ─── Signals: shared by Suas previsões and Como você estuda ─── */
 
 /**
- * One signal of how the student studies. Every sentence comes ready from the
- * API, as a hypothesis; without enough answers `text` says how many are missing.
+ * One signal from the student's own history. Every sentence comes ready from
+ * the API, as a hypothesis; without enough answers `text` says what is missing.
  */
 export interface MentorSignal {
   title: string;
@@ -145,6 +145,81 @@ export interface MentorSignal {
   ready: boolean;
   text: string;
 }
+
+/** Accuracy over one group of answers: a bar. */
+export interface MentorAccuracyGroup {
+  label: string;
+  accuracy: number;
+  answered: number;
+}
+
+/** A matéria (or area) to practice, with the fact that brought it up. */
+export interface MentorPracticeItem {
+  discipline: string;
+  /** Null for ENEM and Medicina, studied by area: `discipline` is the area. */
+  subcategory: string | null;
+  label: string;
+  detail: string;
+}
+
+/* ─── Suas previsões (`GET /mentor/outlook`) ─── */
+
+/** The home card: one sentence and today's goal. */
+export interface MentorOutlookCard {
+  text: string;
+  tone: "neutral" | "positive" | "attention";
+  /** Same goal as the Mentoria's "Seu dia"; null when missing. */
+  goal: { done: number; target: number } | null;
+}
+
+export interface MentorRhythmSignal extends MentorSignal {
+  /** The facts behind the sentence; empty when the rhythm is steady. */
+  reasons: string[];
+}
+
+export interface MentorAccuracyTrendSignal extends MentorSignal {
+  /** The last 14 days, then the 14 before them. */
+  groups: MentorAccuracyGroup[];
+  /** Matérias with falling accuracy, biggest drop first; `detail` is "de 75% para 55%". */
+  falling: MentorPracticeItem[];
+}
+
+/** Chance of reaching the weekly goal, in words only: no percentage is ever shown. */
+export type MentorGoalChance = "done" | "high" | "medium" | "low";
+
+export const MENTOR_GOAL_CHANCE_LABELS: Record<MentorGoalChance, string> = {
+  done: "Meta batida",
+  high: "Boa chance",
+  medium: "Dá, com esforço",
+  low: "Difícil neste ritmo",
+};
+
+export interface MentorWeeklyGoalSignal extends MentorSignal {
+  /** Null without enough history. */
+  chance: MentorGoalChance | null;
+  /** Until Sunday, today included. */
+  daysLeft: number;
+  /** Questions a day until Sunday to reach the goal; null when it is done. */
+  perDay: number | null;
+}
+
+export interface MentorMonthlyGoalSignal extends MentorSignal {
+  done: number;
+  target: number;
+  /** Questions by the end of the month at the current pace; null without enough history. */
+  projected: number | null;
+}
+
+/** Each part is null when missing or unknown (older or newer API): only that block is hidden. */
+export interface MentorOutlook {
+  card: MentorOutlookCard | null;
+  rhythm: MentorRhythmSignal | null;
+  accuracyTrend: MentorAccuracyTrendSignal | null;
+  weeklyGoal: MentorWeeklyGoalSignal | null;
+  monthlyGoal: MentorMonthlyGoalSignal | null;
+}
+
+/* ─── Como você estuda (`GET /mentor/behavior`) ─── */
 
 export interface MentorBestTimeSignal extends MentorSignal {
   /** Key of the period that stands out; null when all are alike. */
@@ -155,7 +230,7 @@ export interface MentorBestTimeSignal extends MentorSignal {
 
 /** Accuracy in the first 20 answers in a row and in the ones after them. */
 export interface MentorLongSessionsSignal extends MentorSignal {
-  groups: { label: string; accuracy: number; answered: number }[];
+  groups: MentorAccuracyGroup[];
 }
 
 export interface MentorErrorTypesSignal extends MentorSignal {
@@ -180,17 +255,33 @@ export interface MentorPendingSignal extends MentorSignal {
   mockExam: { title: string; text: string } | null;
 }
 
-/** A matéria (or area) of the exam with no answers in the window. */
-export interface MentorAvoidedItem {
-  discipline: string;
-  /** Null for ENEM and Medicina, studied by area: `discipline` is the area. */
-  subcategory: string | null;
-  label: string;
-  detail: string;
+/** Matérias (or areas) of the exam with no answers in the window. */
+export interface MentorAvoidedSignal extends MentorSignal {
+  items: MentorPracticeItem[];
 }
 
-export interface MentorAvoidedSignal extends MentorSignal {
-  items: MentorAvoidedItem[];
+/** First answers ever to each question, and what became of the wrong ones. */
+export interface MentorAttemptsSignal extends MentorSignal {
+  /** % right on the first try; null without enough answers. */
+  firstTry: number | null;
+  /** Wrong questions tried again and, of those, the ones right later. */
+  retried: number;
+  recovered: number;
+  notRetried: number;
+}
+
+export interface MentorInterruptionsSignal extends MentorSignal {
+  count: number;
+  resumed: number;
+  /** Questions left without an answer in the sessions not resumed. */
+  unanswered: number;
+}
+
+/** Blank answers in the latest finished simulados. */
+export interface MentorBlankSignal extends MentorSignal {
+  blank: number;
+  total: number;
+  exams: number;
 }
 
 export interface MentorBehavior {
@@ -205,6 +296,11 @@ export interface MentorBehavior {
   autonomy: MentorAutonomySignal;
   pendingSessions: MentorPendingSignal;
   avoided: MentorAvoidedSignal;
+  /** Null when the API does not send it (older version). */
+  attempts: MentorAttemptsSignal | null;
+  interruptions: MentorInterruptionsSignal | null;
+  /** Null outside the OAB or without a finished simulado, too. */
+  blank: MentorBlankSignal | null;
 }
 
 /* ─── Relatórios (`GET /mentor/reports`, `/mentor/reports/{id}`, `/pdf`) ─── */

@@ -20,11 +20,13 @@ import {
   type MentorFrequency,
   type MentorGoal,
   type MentorMood,
+  type MentorOutlook,
   type MentorPlanItem,
   type MentorReportsBlock,
   type MentorToday,
 } from "@/src/modules/mentor/model/mentor-types";
 import { MentorBehaviorHighlights, MentorBehaviorSection } from "@/src/modules/mentor/view/components/mentor-behavior-section";
+import { MentorOutlookBlocks, MentorOutlookSection } from "@/src/modules/mentor/view/components/mentor-outlook-section";
 import { MentorReportRow } from "@/src/modules/mentor/view/components/mentor-report-row";
 import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
 import { examCountdownLabel, parseStudyExam } from "@/src/modules/exam/model/exam-types";
@@ -62,7 +64,8 @@ interface CheckinControl {
  * Mentoria (the app's `mentoria` route): the Mestre Pirangi's message of the
  * day, the check-in, today's goals and plan, due reviews, frequency,
  * attention points, the latest reports, achievements and the chat entry, all
- * from `GET /mentor/today`; "Como você estuda" loads on its own.
+ * from `GET /mentor/today`; "Suas previsões" and "Como você estuda" load on
+ * their own.
  */
 export function MentorScreen() {
   const mentor = useMentorToday();
@@ -113,11 +116,12 @@ function MentorSections({ data, checkin }: { data: MentorToday; checkin: Checkin
           <DaySection goal={data.goal} plan={data.plan} exam={data.exam} />
           <ReviewsSection dueToday={data.reviewsDueToday} />
           <FrequencySection frequency={data.frequency} />
+          {/* Behind the lock (no check-in) nothing is requested: the sample stands in. */}
+          {checkin ? <MentorOutlookSection /> : <MentorOutlookBlocks outlook={LOCKED_OUTLOOK} />}
         </div>
         <div className="min-w-0">
           {data.oabForecast && <OabForecastSection forecast={data.oabForecast} />}
           <AttentionSection items={data.attention} />
-          {/* Behind the lock (no check-in) nothing is requested: the sample stands in. */}
           {checkin ? <MentorBehaviorSection /> : <MentorBehaviorHighlights items={LOCKED_HIGHLIGHTS} />}
           <ReportsSection reports={data.reports} />
           {data.achievements.length > 0 && <AchievementsSection items={data.achievements} />}
@@ -477,6 +481,29 @@ function ChatSection({ name }: { name: string }) {
     </Section>
   );
 }
+
+/** Example of "Suas previsões" behind the lock. */
+const LOCKED_OUTLOOK: MentorOutlook = {
+  card: null,
+  rhythm: {
+    title: "Seu ritmo",
+    ready: true,
+    text: "Seu ritmo está constante: 5 dias de estudo nos últimos 7.",
+    reasons: [],
+  },
+  accuracyTrend: {
+    title: "Tendência de acerto",
+    ready: true,
+    text: "Seu acerto subiu de 60% para 68% nas últimas duas semanas.",
+    groups: [
+      { label: "Últimos 14 dias", accuracy: 68, answered: 90 },
+      { label: "14 dias antes", accuracy: 60, answered: 80 },
+    ],
+    falling: [],
+  },
+  weeklyGoal: null,
+  monthlyGoal: null,
+};
 
 /** Example of "Como você estuda" behind the lock. */
 const LOCKED_HIGHLIGHTS: MentorBehavior["highlights"] = [
