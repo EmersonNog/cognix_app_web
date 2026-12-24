@@ -1,9 +1,11 @@
 import type { OabForecast } from "@/src/modules/oab-mock/model/oab-mock-types";
+import type { ResumableSession } from "@/src/modules/training/model/training-routes";
 
 /**
- * Mentoria (`GET /mentor/today`, `POST /mentor/chat`, `/mentor/reports`): the
- * daily summary and the weekly/monthly reports the Mestre Pirangi writes from
- * the student's own numbers, as the app's Mentoria screen.
+ * Mentoria (`GET /mentor/today`, `GET /mentor/behavior`, `POST /mentor/chat`,
+ * `/mentor/reports`): the daily summary, how the student studies and the
+ * weekly/monthly reports the Mestre Pirangi writes from the student's own
+ * numbers, as the app's Mentoria screen.
  */
 
 export const MENTOR_NAME = "Mestre Pirangi";
@@ -14,6 +16,7 @@ export const MENTOR_COVER = "/covers/mentoria.jpg";
 export const MENTORIA_HREF = "/mentoria";
 export const MENTOR_CHAT_HREF = "/mentoria/conversa";
 export const MENTOR_REPORTS_HREF = "/mentoria/relatorios";
+export const MENTOR_BEHAVIOR_HREF = "/mentoria/comportamento";
 
 export type MentorFrequencyStatus = "ok" | "attention" | "away";
 
@@ -128,6 +131,80 @@ export interface MentorToday {
   reports: MentorReportsBlock;
   /** Previsão de acertos of the OAB 1st phase; null when the student's exam is not the OAB. */
   oabForecast: OabForecast | null;
+}
+
+/* ─── Como você estuda (`GET /mentor/behavior`) ─── */
+
+/**
+ * One signal of how the student studies. Every sentence comes ready from the
+ * API, as a hypothesis; without enough answers `text` says how many are missing.
+ */
+export interface MentorSignal {
+  title: string;
+  /** False without enough answers: only `text` is shown. */
+  ready: boolean;
+  text: string;
+}
+
+export interface MentorBestTimeSignal extends MentorSignal {
+  /** Key of the period that stands out; null when all are alike. */
+  best: string | null;
+  /** Only the periods with enough answers, in day order. */
+  periods: { key: string; label: string; hours: string; accuracy: number; answered: number }[];
+}
+
+/** Accuracy in the first 20 answers in a row and in the ones after them. */
+export interface MentorLongSessionsSignal extends MentorSignal {
+  groups: { label: string; accuracy: number; answered: number }[];
+}
+
+export interface MentorErrorTypesSignal extends MentorSignal {
+  /** The largest identified type; "outros" (sem padrão claro) only when it has at least half of the errors. */
+  main: string | null;
+  /** Only the types with errors. */
+  types: { type: string; label: string; count: number; percent: number; tip: string }[];
+}
+
+export interface MentorAutonomySignal extends MentorSignal {
+  items: { key: string; label: string; count: number; percent: number }[];
+}
+
+/** A session stopped for a day or more; `text` is "4 de 10 respondidas, parada há 2 dias". */
+export interface MentorPendingSession extends ResumableSession {
+  text: string;
+}
+
+export interface MentorPendingSignal extends MentorSignal {
+  items: MentorPendingSession[];
+  /** The simulado OAB in progress, stopped as well; its own page resumes it. */
+  mockExam: { title: string; text: string } | null;
+}
+
+/** A matéria (or area) of the exam with no answers in the window. */
+export interface MentorAvoidedItem {
+  discipline: string;
+  /** Null for ENEM and Medicina, studied by area: `discipline` is the area. */
+  subcategory: string | null;
+  label: string;
+  detail: string;
+}
+
+export interface MentorAvoidedSignal extends MentorSignal {
+  items: MentorAvoidedItem[];
+}
+
+export interface MentorBehavior {
+  windowDays: number;
+  /** The Mentoria section's line when nothing stands out or answers are missing; empty with highlights. */
+  summaryText: string;
+  /** Most important first; the Mentoria section shows two. */
+  highlights: { signal: string; title: string; text: string }[];
+  bestTime: MentorBestTimeSignal;
+  longSessions: MentorLongSessionsSignal;
+  errorTypes: MentorErrorTypesSignal;
+  autonomy: MentorAutonomySignal;
+  pendingSessions: MentorPendingSignal;
+  avoided: MentorAvoidedSignal;
 }
 
 /* ─── Relatórios (`GET /mentor/reports`, `/mentor/reports/{id}`, `/pdf`) ─── */

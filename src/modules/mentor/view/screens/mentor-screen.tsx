@@ -15,6 +15,7 @@ import {
   mentorUpdatedLabel,
   type MentorAchievement,
   type MentorAttentionItem,
+  type MentorBehavior,
   type MentorExam,
   type MentorFrequency,
   type MentorGoal,
@@ -23,6 +24,7 @@ import {
   type MentorReportsBlock,
   type MentorToday,
 } from "@/src/modules/mentor/model/mentor-types";
+import { MentorBehaviorHighlights, MentorBehaviorSection } from "@/src/modules/mentor/view/components/mentor-behavior-section";
 import { MentorReportRow } from "@/src/modules/mentor/view/components/mentor-report-row";
 import { errorNotebookHref } from "@/src/modules/error-notebook/model/error-notebook-types";
 import { examCountdownLabel, parseStudyExam } from "@/src/modules/exam/model/exam-types";
@@ -60,7 +62,7 @@ interface CheckinControl {
  * Mentoria (the app's `mentoria` route): the Mestre Pirangi's message of the
  * day, the check-in, today's goals and plan, due reviews, frequency,
  * attention points, the latest reports, achievements and the chat entry, all
- * from `GET /mentor/today`.
+ * from `GET /mentor/today`; "Como você estuda" loads on its own.
  */
 export function MentorScreen() {
   const mentor = useMentorToday();
@@ -115,6 +117,8 @@ function MentorSections({ data, checkin }: { data: MentorToday; checkin: Checkin
         <div className="min-w-0">
           {data.oabForecast && <OabForecastSection forecast={data.oabForecast} />}
           <AttentionSection items={data.attention} />
+          {/* Behind the lock (no check-in) nothing is requested: the sample stands in. */}
+          {checkin ? <MentorBehaviorSection /> : <MentorBehaviorHighlights items={LOCKED_HIGHLIGHTS} />}
           <ReportsSection reports={data.reports} />
           {data.achievements.length > 0 && <AchievementsSection items={data.achievements} />}
           <ChatSection name={data.mentorName} />
@@ -473,6 +477,15 @@ function ChatSection({ name }: { name: string }) {
     </Section>
   );
 }
+
+/** Example of "Como você estuda" behind the lock. */
+const LOCKED_HIGHLIGHTS: MentorBehavior["highlights"] = [
+  {
+    signal: "best_time",
+    title: "Melhor horário",
+    text: "Você parece render mais de manhã: 80% de acerto, contra 64% à noite.",
+  },
+];
 
 /** Example day behind the lock (the app's CognixLockedPreview sample data). */
 const LOCKED_SAMPLE: MentorToday = (() => {

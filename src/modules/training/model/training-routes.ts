@@ -60,6 +60,30 @@ export function trailSessionHref({
   return `/treino/sessao?${params}`;
 }
 
+/** A saved session waiting to be continued, as the API describes its `/sessions` slot. */
+export interface ResumableSession {
+  discipline: string;
+  subcategory: string;
+  mode: TrainingSessionMode;
+  roundSize: number | null;
+  temas: string[];
+  /** Set when the slot is a trail unit or checkpoint. */
+  trail: TrailSessionSource | null;
+}
+
+/**
+ * "Continuar" outside the subject page. The mode must be the saved one: a
+ * session opened in another mode ignores the saved copy and overwrites it.
+ * For the same reason the trail source only applies when its mode matches: a
+ * matéria and a trail unit may share a name, and so the slot.
+ */
+export function resumeSessionHref({ discipline, subcategory, mode, roundSize, temas, trail }: ResumableSession): string {
+  if (trail && mode === (trail.kind === "checkpoint" ? "checkpoint" : "round")) {
+    return trailSessionHref({ discipline, subcategory, source: trail });
+  }
+  return trainingSessionHref({ discipline, subcategory, mode, roundSize: roundSize ?? DEFAULT_ROUND_SIZE, temas });
+}
+
 export function parseRoundSizeParam(raw: string | undefined): number {
   const value = Number(raw);
   return ROUND_SIZES.find((size) => size === value) ?? DEFAULT_ROUND_SIZE;

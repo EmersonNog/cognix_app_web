@@ -3,13 +3,16 @@ import { isJsonObject } from "@/src/lib/json";
 import { postChatMessages } from "@/src/modules/ai-chat/model/ai-chat-api";
 import { parseOabForecast } from "@/src/modules/oab-mock/model/oab-mock-api";
 import type { AiChatMessage } from "@/src/modules/ai-chat/model/ai-chat";
+import type { TrailSessionSource, TrainingSessionMode } from "@/src/modules/training/model/training-types";
 import {
   MENTOR_NAME,
   MENTOR_PLAN_REVIEWS,
   type MentorAttentionItem,
+  type MentorBehavior,
   type MentorDay,
   type MentorFrequencyStatus,
   type MentorMood,
+  type MentorPendingSession,
   type MentorPlanItem,
   type MentorReport,
   type MentorReportKind,
@@ -18,6 +21,7 @@ import {
   type MentorReportSummary,
   type MentorReportTopic,
   type MentorReportTotals,
+  type MentorSignal,
   type MentorToday,
 } from "@/src/modules/mentor/model/mentor-types";
 
@@ -29,6 +33,11 @@ export async function fetchMentorToday(): Promise<MentorToday> {
 /** `PUT /mentor/checkin`: today's mood; answers with the updated day (goal and summary follow the mood). */
 export async function putMentorCheckin(mood: MentorMood): Promise<MentorToday> {
   return parseMentorToday(await api.put<unknown>("/mentor/checkin", { mood }));
+}
+
+/** `GET /mentor/behavior`: how the student studies, from the last 30 days of answers. */
+export async function fetchMentorBehavior(): Promise<MentorBehavior> {
+  return parseMentorBehavior(await api.get<unknown>("/mentor/behavior"));
 }
 
 /** `POST /mentor/chat`: same body, reply and errors as `/ai/chat`; text only. */
@@ -199,6 +208,118 @@ export function parseMentorToday(payload: unknown): MentorToday {
     reviewsDueToday: int(record(root.reviews).due_today),
     reports: parseReportsBlock(root.reports),
     oabForecast: parseOabForecast(root.oab_forecast),
+  };
+}
+
+function parseSignal(signal: JsonRecord): MentorSignal {
+  return { title: text(signal.title), ready: signal.status === "ready", text: text(signal.text) };
+}
+
+function parseSessionMode(raw: unknown): TrainingSessionMode {
+  return raw === "round" || raw === "review" || raw === "checkpoint" ? raw : "full";
+}
+
+function parseTrailSource(raw: unknown): TrailSessionSource | null {
+  const trail = record(raw);
+  const slug = text(trail.slug);
+  const unitId = text(trail.unit_id);
+  const checkpointId = text(trail.checkpoint_id);
+  if (!slug) return null;
+  if (checkpointId) return { kind: "checkpoint", slug, checkpointId };
+  return unitId ? { kind: "unit", slug, unitId } : null;
+}
+
+/** Empty without the pair that names the saved session: there is nothing to continue. */
+function parsePendingSession(item: JsonRecord): MentorPendingSession[] {
+  const discipline = text(item.discipline);
+  const subcategory = text(item.subcategory);
+  if (!discipline || !subcategory) return [];
+  return [
+    {
+      discipline,
+      subcategory,
+      mode: parseSessionMode(item.mode),
+      roundSize: optionalInt(item.round_size),
+      temas: Array.isArray(item.temas) ? item.temas.map(text).filter(Boolean) : [],
+      trail: parseTrailSource(item.trail),
+      text: text(item.text),
+    },
+  ];
+}
+
+export function parseMentorBehavior(payload: unknown): MentorBehavior {
+  const root = record(payload);
+  const signals = record(root.signals);
+  const bestTime = record(signals.best_time);
+  const longSessions = record(signals.long_sessions);
+  const errorTypes = record(signals.error_types);
+  const autonomy = record(signals.autonomy);
+  const pending = record(signals.pending_sessions);
+  const avoided = record(signals.avoided);
+  const mockExam = isJsonObject(pending.mock_exam) ? pending.mock_exam : null;
+
+  return {
+    windowDays: int(root.window_days),
+    summaryText: text(record(root.summary).text),
+    highlights: records(root.highlights)
+      .map((item) => ({ signal: text(item.signal), title: text(item.title), text: text(item.text) }))
+      .filter((item) => item.text !== ""),
+    bestTime: {
+      ...parseSignal(bestTime),
+      best: text(bestTime.best) || null,
+      periods: records(bestTime.periods).map((item) => ({
+        key: text(item.key),
+        label: text(item.label),
+        hours: text(item.hours),
+        accuracy: int(item.accuracy),
+        answered: int(item.answered),
+      })),
+    },
+    longSessions: {
+      ...parseSignal(longSessions),
+      // Both are null without enough answers.
+      groups: records([longSessions.early, longSessions.late]).map((item) => ({
+        label: text(item.label),
+        accuracy: int(item.accuracy),
+        answered: int(item.answered),
+      })),
+    },
+    errorTypes: {
+      ...parseSignal(errorTypes),
+      main: text(errorTypes.main) || null,
+      types: records(errorTypes.types).map((item) => ({
+        type: text(item.type),
+        label: text(item.label),
+        count: int(item.count),
+        percent: int(item.percent),
+        tip: text(item.tip),
+      })),
+    },
+    autonomy: {
+      ...parseSignal(autonomy),
+      items: records(autonomy.items).map((item) => ({
+        key: text(item.key),
+        label: text(item.label),
+        count: int(item.count),
+        percent: int(item.percent),
+      })),
+    },
+    pendingSessions: {
+      ...parseSignal(pending),
+      items: records(pending.items).flatMap(parsePendingSession),
+      mockExam: mockExam ? { title: text(mockExam.title), text: text(mockExam.text) } : null,
+    },
+    avoided: {
+      ...parseSignal(avoided),
+      items: records(avoided.items).flatMap((item) => {
+        const discipline = text(item.discipline);
+        if (!discipline) return [];
+        const subcategory = text(item.subcategory) || null;
+        return [
+          { discipline, subcategory, label: text(item.label) || subcategory || discipline, detail: text(item.detail) },
+        ];
+      }),
+    },
   };
 }
 
